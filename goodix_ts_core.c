@@ -749,6 +749,14 @@ static void goodix_ts_sysfs_exit(struct goodix_ts_core *core_data)
 	sysfs_remove_group(&core_data->pdev->dev.kobj, &sysfs_group);
 }
 
+#if IS_ENABLED(CONFIG_TOUCHSCREEN_MOTION_FILTER)
+int set_continuously_report_enabled(struct device *dev, bool enabled)
+{
+	struct goodix_ts_core *cd = dev_get_drvdata(dev);
+	return cd->hw_ops->set_continuously_report_enabled(cd, enabled);
+}
+#endif
+
 int get_fw_version(struct device *dev, char *buf, size_t buf_size)
 {
 	struct goodix_ts_core *cd = dev_get_drvdata(dev);
@@ -779,7 +787,8 @@ int set_irq_enabled(struct device *dev, bool enabled)
 
 bool is_scan_mode_supported(struct device *dev, enum scan_mode mode)
 {
-	return mode == SCAN_MODE_AUTO ? true : false;
+	return mode == SCAN_MODE_AUTO || mode == SCAN_MODE_NORMAL_ACTIVE ||
+	       mode == SCAN_MODE_NORMAL_IDLE;
 }
 
 int ping(struct device *dev)
@@ -792,6 +801,12 @@ int hardware_reset(struct device *dev)
 {
 	struct goodix_ts_core *cd = dev_get_drvdata(dev);
 	return cd->hw_ops->reset(cd, GOODIX_NORMAL_RESET_DELAY_MS);
+}
+
+int set_scan_mode(struct device *dev, enum scan_mode mode)
+{
+	struct goodix_ts_core *cd = dev_get_drvdata(dev);
+	return cd->hw_ops->set_scan_mode(cd, mode);
 }
 
 int set_sensing_enabled(struct device *dev, bool enabled)
@@ -1195,8 +1210,9 @@ static void goodix_ts_report_pen(
 }
 
 static void goodix_ts_report_finger(
-	struct input_dev *dev, struct goodix_touch_data *touch_data)
+	struct goodix_ts_core *cd, struct goodix_touch_data *touch_data)
 {
+	struct input_dev *dev = cd->input_dev;
 	unsigned int touch_num = touch_data->touch_num;
 	int i;
 
@@ -1204,10 +1220,13 @@ static void goodix_ts_report_finger(
 
 	for (i = 0; i < GOODIX_MAX_TOUCH; i++) {
 		if (touch_data->coords[i].status == TS_TOUCH) {
-			ts_debug("report: id[%d], x %d, y %d, w %d", i,
-				touch_data->coords[i].x,
+			ts_debug(
+				"report: id[%d], x %d, y %d, major %d, minor %d, angle %d",
+				i, touch_data->coords[i].x,
 				touch_data->coords[i].y,
-				touch_data->coords[i].w);
+				touch_data->coords[i].major,
+				touch_data->coords[i].minor,
+				touch_data->coords[i].angle);
 			input_mt_slot(dev, i);
 			input_mt_report_slot_state(dev, MT_TOOL_FINGER, true);
 			input_report_abs(dev, ABS_MT_POSITION_X,
@@ -1215,7 +1234,11 @@ static void goodix_ts_report_finger(
 			input_report_abs(dev, ABS_MT_POSITION_Y,
 				touch_data->coords[i].y);
 			input_report_abs(dev, ABS_MT_TOUCH_MAJOR,
-				touch_data->coords[i].w);
+				touch_data->coords[i].major);
+			input_report_abs(dev, ABS_MT_TOUCH_MINOR,
+				touch_data->coords[i].minor);
+			input_report_abs(dev, ABS_MT_ORIENTATION,
+				touch_data->coords[i].angle);
 		} else {
 			input_mt_slot(dev, i);
 			input_mt_report_slot_state(dev, MT_TOOL_FINGER, false);
@@ -1223,7 +1246,12 @@ static void goodix_ts_report_finger(
 	}
 
 	input_report_key(dev, BTN_TOUCH, touch_num > 0 ? 1 : 0);
+	input_set_timestamp(dev, cd->coords_timestamp);
 	input_sync(dev);
+
+#if IS_ENABLED(CONFIG_TOUCHSCREEN_MOTION_FILTER)
+	touch_mf_update_state(&cd->tmf, touch_num);
+#endif
 
 	mutex_unlock(&dev->mutex);
 }
@@ -1247,6 +1275,15 @@ static int goodix_ts_request_handle(
 		ts_info("success handle ic request 0x%x",
 			ts_event->request_code);
 	return ret;
+}
+
+static irqreturn_t goodix_ts_isr(int irq, void *data)
+{
+	struct goodix_ts_core *core_data = data;
+
+	core_data->isr_timestamp = ktime_get();
+
+	return IRQ_WAKE_THREAD;
 }
 
 /**
@@ -1296,8 +1333,9 @@ static irqreturn_t goodix_ts_threadirq_func(int irq, void *data)
 	if (likely(!ret)) {
 		if (ts_event->event_type == EVENT_TOUCH) {
 			/* report touch */
+			core_data->coords_timestamp = core_data->isr_timestamp;
 			goodix_ts_report_finger(
-				core_data->input_dev, &ts_event->touch_data);
+				core_data, &ts_event->touch_data);
 		}
 		if (core_data->board_data.pen_enable &&
 			ts_event->event_type == EVENT_PEN) {
@@ -1333,7 +1371,7 @@ static int goodix_ts_irq_setup(struct goodix_ts_core *core_data)
 
 	ts_info("IRQ:%u,flags:%d", core_data->irq, (int)ts_bdata->irq_flags);
 	ret = devm_request_threaded_irq(&core_data->pdev->dev, core_data->irq,
-		NULL, goodix_ts_threadirq_func,
+		goodix_ts_isr, goodix_ts_threadirq_func,
 		ts_bdata->irq_flags | IRQF_ONESHOT, GOODIX_CORE_DRIVER_NAME,
 		core_data);
 	if (ret < 0)
@@ -1556,6 +1594,9 @@ static int goodix_ts_input_dev_config(struct goodix_ts_core *core_data)
 		input_dev, ABS_MT_POSITION_Y, 0, ts_bdata->panel_max_y, 0, 0);
 	input_set_abs_params(
 		input_dev, ABS_MT_TOUCH_MAJOR, 0, ts_bdata->panel_max_w, 0, 0);
+	input_set_abs_params(
+		input_dev, ABS_MT_TOUCH_MINOR, 0, ts_bdata->panel_max_w, 0, 0);
+	input_set_abs_params(input_dev, ABS_MT_ORIENTATION, -90, 90, 0, 0);
 #ifdef INPUT_TYPE_B_PROTOCOL
 #if LINUX_VERSION_CODE > KERNEL_VERSION(3, 7, 0)
 	input_mt_init_slots(input_dev, GOODIX_MAX_TOUCH, INPUT_MT_DIRECT);
@@ -2079,6 +2120,14 @@ int goodix_ts_stage2_init(struct goodix_ts_core *cd)
 	if (fb_register_client(&cd->fb_notifier))
 		ts_err("Failed to register fb notifier client:%d", ret);
 #endif
+
+#if IS_ENABLED(CONFIG_TOUCHSCREEN_MOTION_FILTER)
+	cd->tmf.pdev = cd->pdev;
+	cd->tmf.set_continuously_report_enabled =
+		set_continuously_report_enabled;
+	touch_mf_init(&cd->tmf);
+#endif
+
 	/* create sysfs files */
 	ret = goodix_ts_sysfs_init(cd);
 	if (ret < 0) {
@@ -2093,9 +2142,11 @@ int goodix_ts_stage2_init(struct goodix_ts_core *cd)
 	cd->apis_data.is_scan_mode_supported = is_scan_mode_supported;
 	cd->apis_data.ping = ping;
 	cd->apis_data.hardware_reset = hardware_reset;
+	cd->apis_data.set_scan_mode = set_scan_mode;
 	cd->apis_data.set_sensing_enabled = set_sensing_enabled;
 	cd->apis_data.get_wake_lock_state = get_wake_lock_state;
 	cd->apis_data.set_wake_lock_state = set_wake_lock_state;
+	cd->apis_data.tmf = &cd->tmf;
 
 	ret = touch_apis_init(&cd->pdev->dev, &cd->apis_data);
 	if (ret < 0) {

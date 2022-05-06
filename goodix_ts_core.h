@@ -43,10 +43,13 @@
 #if IS_ENABLED(CONFIG_TOUCHSCREEN_PM)
 #include "touch_pm.h"
 #endif
+#if IS_ENABLED(CONFIG_TOUCHSCREEN_MOTION_FILTER)
+#include "touch_mf_mode.h"
+#endif
 
 #define GOODIX_CORE_DRIVER_NAME "goodix_ts"
 #define GOODIX_PEN_DRIVER_NAME "goodix_ts,pen"
-#define GOODIX_DRIVER_VERSION "v1.0.2"
+#define GOODIX_DRIVER_VERSION "v1.0.4"
 #define GOODIX_MAX_TOUCH 10
 #define GOODIX_PEN_MAX_PRESSURE 4096
 #define GOODIX_MAX_PEN_KEY 2
@@ -381,7 +384,8 @@ enum touch_point_status {
 /* coordinate package */
 struct goodix_ts_coords {
 	int status; /* NONE, RELEASE, TOUCH */
-	unsigned int x, y, w, p;
+	unsigned int x, y, major, minor, p;
+	signed char angle;
 };
 
 struct goodix_pen_coords {
@@ -469,6 +473,9 @@ struct goodix_ts_hw_ops {
 	int (*get_capacitance_data)(
 		struct goodix_ts_core *cd, struct ts_rawdata_info *info);
 	int (*ping)(struct goodix_ts_core *cd);
+	int (*set_scan_mode)(struct goodix_ts_core *cd, int mdoe);
+	int (*set_continuously_report_enabled)(
+		struct goodix_ts_core *cd, bool enabled);
 };
 
 /*
@@ -535,6 +542,15 @@ struct goodix_ts_core {
 #if IS_ENABLED(CONFIG_TOUCHSCREEN_PM)
 	struct touch_pm tpm;
 #endif
+#if IS_ENABLED(CONFIG_TOUCHSCREEN_MOTION_FILTER)
+	struct touch_mf tmf;
+#endif
+
+	/* Time that the event was first received from the touch IC,
+	 * acquired during hard interrupt, in CLOCK_MONOTONIC.
+	 */
+	ktime_t isr_timestamp;
+	ktime_t coords_timestamp;
 };
 
 /* external module structures */
