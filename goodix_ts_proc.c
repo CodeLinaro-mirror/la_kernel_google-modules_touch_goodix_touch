@@ -12,6 +12,7 @@
 #define CMD_AUTO_NOISE_TEST "auto_noise_test"
 #define CMD_SHORT_TEST "short_test"
 #define CMD_GET_PACKAGE_ID "get_package_id"
+#define CMD_GET_MCU_ID "get_mcu_id"
 #define CMD_GET_VERSION "get_version"
 #define CMD_GET_RAWDATA "get_raw"
 #define CMD_GET_DIFFDATA "get_diff"
@@ -22,7 +23,8 @@
 #define CMD_SET_DOUBLE_TAP "set_double_tap"
 #define CMD_SET_SINGLE_TAP "set_single_tap"
 #define CMD_SET_LONG_PRESS "set_long_press"
-#define CMD_SET_GESTURE_PARAM "set_gesture_param"
+#define CMD_SET_ST_PARAM "set_st_param"
+#define CMD_SET_LP_PARAM "set_lp_param"
 #define CMD_SET_CHARGE_MODE "set_charge_mode"
 #define CMD_SET_IRQ_ENABLE "set_irq_enable"
 #define CMD_SET_ESD_ENABLE "set_esd_enable"
@@ -38,27 +40,38 @@
 #define CMD_GET_FW_STATUS "get_fw_status"
 #define CMD_SET_HIGHSENSE_MODE "set_highsense_mode"
 #define CMD_SET_GRIP_DATA "set_grip_data"
+#define CMD_SET_GRIP_MODE "set_grip_mode"
 #define CMD_SET_PALM_MODE "set_palm_mode"
 #define CMD_SET_NOISE_MODE "set_noise_mode"
 #define CMD_SET_WATER_MODE "set_water_mode"
 #define CMD_SET_HEATMAP "set_heatmap"
+#define CMD_GET_SELF_COMPEN "get_self_compensation"
+#define CMD_SET_REPORT_RATE "set_report_rate"
+#define CMD_GET_DUMP_LOG "get_dump_log"
+#define CMD_GET_STYLUS_DATA "get_stylus_data"
+#define CMD_SET_FREQ_INDEX "set_freq_index"
 
 char *cmd_list[] = { CMD_FW_UPDATE, CMD_AUTO_TEST, CMD_OPEN_TEST,
 	CMD_SELF_OPEN_TEST, CMD_NOISE_TEST, CMD_AUTO_NOISE_TEST, CMD_SHORT_TEST,
-	CMD_GET_PACKAGE_ID, CMD_GET_VERSION, CMD_GET_RAWDATA, CMD_GET_DIFFDATA,
-	CMD_GET_BASEDATA, CMD_GET_SELF_RAWDATA, CMD_GET_SELF_DIFFDATA,
-	CMD_GET_SELF_BASEDATA, CMD_SET_DOUBLE_TAP, CMD_SET_SINGLE_TAP,
-	CMD_SET_LONG_PRESS, CMD_SET_GESTURE_PARAM, CMD_SET_CHARGE_MODE,
-	CMD_SET_IRQ_ENABLE, CMD_SET_ESD_ENABLE, CMD_SET_DEBUG_LOG,
-	CMD_SET_SCAN_MODE, CMD_GET_SCAN_MODE, CMD_SET_CONTINUE_MODE,
-	CMD_GET_CHANNEL_NUM, CMD_GET_TX_FREQ, CMD_RESET, CMD_SET_SENSE_MODE,
-	CMD_GET_CONFIG, CMD_GET_FW_STATUS, CMD_SET_HIGHSENSE_MODE,
-	CMD_SET_GRIP_DATA, CMD_SET_PALM_MODE, CMD_SET_NOISE_MODE,
-	CMD_SET_WATER_MODE, CMD_SET_HEATMAP, NULL };
+	CMD_GET_PACKAGE_ID, CMD_GET_MCU_ID, CMD_GET_VERSION, CMD_GET_RAWDATA,
+	CMD_GET_DIFFDATA, CMD_GET_BASEDATA, CMD_GET_SELF_RAWDATA,
+	CMD_GET_SELF_DIFFDATA, CMD_GET_SELF_BASEDATA, CMD_SET_DOUBLE_TAP,
+	CMD_SET_SINGLE_TAP, CMD_SET_LONG_PRESS, CMD_SET_ST_PARAM,
+	CMD_SET_LP_PARAM, CMD_SET_CHARGE_MODE, CMD_SET_IRQ_ENABLE,
+	CMD_SET_ESD_ENABLE, CMD_SET_DEBUG_LOG, CMD_SET_SCAN_MODE,
+	CMD_GET_SCAN_MODE, CMD_SET_CONTINUE_MODE, CMD_GET_CHANNEL_NUM,
+	CMD_GET_TX_FREQ, CMD_RESET, CMD_SET_SENSE_MODE, CMD_GET_CONFIG,
+	CMD_GET_FW_STATUS, CMD_SET_HIGHSENSE_MODE, CMD_SET_GRIP_DATA,
+	CMD_SET_GRIP_MODE, CMD_SET_PALM_MODE, CMD_SET_NOISE_MODE,
+	CMD_SET_WATER_MODE, CMD_SET_HEATMAP, CMD_GET_SELF_COMPEN,
+	CMD_SET_REPORT_RATE, CMD_GET_DUMP_LOG, CMD_GET_STYLUS_DATA,
+	CMD_SET_FREQ_INDEX, NULL };
 
 /* test limits keyword */
 #define CSV_TP_SPECIAL_RAW_MIN "special_raw_min"
 #define CSV_TP_SPECIAL_RAW_MAX "special_raw_max"
+#define CSV_TP_SPECIAL_FREQ_RAW_MIN "special_freq_raw_min"
+#define CSV_IP_SPECIAL_FREQ_RAW_MAX "special_freq_raw_max"
 #define CSV_TP_SPECIAL_RAW_DELTA "special_raw_delta"
 #define CSV_TP_SHORT_THRESHOLD "shortciurt_threshold"
 #define CSV_TP_SPECIAL_SELFRAW_MAX "special_selfraw_max"
@@ -70,9 +83,10 @@ char *cmd_list[] = { CMD_FW_UPDATE, CMD_AUTO_TEST, CMD_OPEN_TEST,
 #define PALM_FUNC 0
 #define NOISE_FUNC 1
 #define WATER_FUNC 2
+#define GRIP_FUNC 3
 
 #define SHORT_SIZE 150
-#define LARGE_SIZE 4096
+#define LARGE_SIZE 5 * 1024
 #define MAX_FRAME_CNT 50
 #define HUGE_SIZE MAX_FRAME_CNT * 20 * 1024
 static struct goodix_ts_core *cd;
@@ -81,7 +95,7 @@ static char *rbuf;
 static uint32_t index;
 
 /* factory test */
-#define ABS(x) ((x >= 0) ? x : -x)
+#define ABS(x) (((x) >= 0) ? (x) : -(x))
 #define MAX(a, b) ((a > b) ? a : b)
 
 #define GTP_CAP_TEST 1
@@ -95,14 +109,56 @@ static uint32_t index;
 #define TEST_OK 1
 #define TEST_NG 0
 
-#define MAX_LINE_LEN (1024 * 6)
-#define MAX_DRV_NUM 17
-#define MAX_SEN_NUM 35
+#define MAX_LINE_LEN (1024 * 10)
+#define MAX_DRV_NUM 52
+#define MAX_SEN_NUM 75
 #define MAX_SHORT_NUM 15
 
+/* berlin B */
+#define MAX_DRV_NUM_BRB 52
+#define MAX_SEN_NUM_BRB 75
+#define SHORT_TEST_TIME_REG_BRB 0x26AE0
+#define DFT_ADC_DUMP_NUM_BRB 762
+#define DFT_SHORT_THRESHOLD_BRB 100
+#define DFT_DIFFCODE_SHORT_THRESHOLD_BRB 32
+#define SHORT_TEST_STATUS_REG_BRB 0x20400
+#define SHORT_TEST_RESULT_REG_BRB 0x20410
+#define DRV_DRV_SELFCODE_REG_BRB 0x2049A
+#define SEN_SEN_SELFCODE_REG_BRB 0x21AF2
+#define DRV_SEN_SELFCODE_REG_BRB 0x248A6
+#define DIFF_CODE_DATA_REG_BRB 0x269E0
+
+/* berlinD */
+#define MAX_DRV_NUM_BRD 20
+#define MAX_SEN_NUM_BRD 40
+#define SHORT_TEST_TIME_REG_BRD 0x14D7A
+#define DFT_ADC_DUMP_NUM_BRD 762
+#define DFT_SHORT_THRESHOLD_BRD 100
+#define DFT_DIFFCODE_SHORT_THRESHOLD_BRD 32
+#define SHORT_TEST_STATUS_REG_BRD 0x13400
+#define SHORT_TEST_RESULT_REG_BRD 0x13408
+#define DRV_DRV_SELFCODE_REG_BRD 0x1344E
+#define SEN_SEN_SELFCODE_REG_BRD 0x137E6
+#define DRV_SEN_SELFCODE_REG_BRD 0x14556
+#define DIFF_CODE_DATA_REG_BRD 0x14D00
+
+/* nottingham */
+#define MAX_DRV_NUM_NOT 17
+#define MAX_SEN_NUM_NOT 35
+#define SHORT_TEST_TIME_REG_NOT 0x1479E
+#define SHORT_TEST_STATUS_REG_NOT 0x13400
+#define SHORT_TEST_RESULT_REG_NOT 0x13408
+#define DRV_DRV_SELFCODE_REG_NOT 0x13446
+#define SEN_SEN_SELFCODE_REG_NOT 0x136EE
+#define DRV_SEN_SELFCODE_REG_NOT 0x14152
+#define DIFF_CODE_DATA_REG_NOT 0x14734
+
+#define GESTURE_STTW 0
+#define GESTURE_LPTW 1
 typedef union __attribute__((packed)) {
 	struct {
-		u16 length;
+		u8 length;
+		u8 type;
 		u16 st_min_x;
 		u16 st_max_x;
 		u16 st_min_y;
@@ -111,6 +167,16 @@ typedef union __attribute__((packed)) {
 		u16 st_max_count;
 		u16 st_motion_tolerance;
 		u16 st_max_size;
+		u16 checksum;
+	};
+	u8 buf[20];
+} gesture_param_st_t;
+static gesture_param_st_t gesture_param_st;
+
+typedef union __attribute__((packed)) {
+	struct {
+		u8 length;
+		u8 type;
 		u16 lp_min_x;
 		u16 lp_max_x;
 		u16 lp_min_y;
@@ -130,9 +196,9 @@ typedef union __attribute__((packed)) {
 		u16 lp_motion_tolerance_outer;
 		u16 checksum;
 	};
-	u8 buf[50];
-} gesture_param_t;
-static gesture_param_t gesture_param;
+	u8 buf[34];
+} gesture_param_lp_t;
+static gesture_param_lp_t gesture_param_lp;
 
 typedef struct __attribute__((packed)) {
 	u8 result;
@@ -144,6 +210,85 @@ typedef struct __attribute__((packed)) {
 	u16 checksum;
 } test_result_t;
 
+/* berlin B drv-sen map */
+static u8 brl_b_drv_map[] = { 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86,
+	87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103,
+	104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117,
+	118, 119, 120, 121, 122, 123, 124, 125, 126 };
+
+static u8 brl_b_sen_map[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
+	15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32,
+	33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50,
+	51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68,
+	69, 70, 71, 72, 73, 74 };
+
+/* berlin D drv-sen map */
+static u8 brl_d_drv_map[] = {
+	40,
+	41,
+	42,
+	43,
+	44,
+	45,
+	46,
+	47,
+	48,
+	49,
+	50,
+	51,
+	52,
+	53,
+	54,
+	55,
+	56,
+	57,
+	58,
+	59,
+};
+
+static u8 brl_d_sen_map[] = {
+	0,
+	1,
+	2,
+	3,
+	4,
+	5,
+	6,
+	7,
+	8,
+	9,
+	10,
+	11,
+	12,
+	13,
+	14,
+	15,
+	16,
+	17,
+	18,
+	19,
+	20,
+	21,
+	22,
+	23,
+	24,
+	25,
+	26,
+	27,
+	28,
+	29,
+	30,
+	31,
+	32,
+	33,
+	34,
+	35,
+	36,
+	37,
+	38,
+	39,
+};
+
 /* nottingham drv-sen map */
 static u8 not_drv_map[] = { 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
 	48, 49, 50, 51 };
@@ -151,6 +296,74 @@ static u8 not_drv_map[] = { 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
 static u8 not_sen_map[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
 	15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32,
 	33, 34 };
+
+struct ts_short_test_info {
+	u32 max_drv_num;
+	u32 max_sen_num;
+	u8 *drv_map;
+	u8 *sen_map;
+	u32 short_test_time_reg;
+	u32 short_test_status_reg;
+	u32 short_test_result_reg;
+	u32 drv_drv_selfcode_reg;
+	u32 sen_sen_selfcode_reg;
+	u32 drv_sen_selfcode_reg;
+	u32 diffcode_data_reg;
+	u16 short_test_dump_num;
+	u16 dft_short_threshold;
+	u16 short_diffcode_threshold;
+};
+
+static struct ts_short_test_info params_brb = {
+	MAX_DRV_NUM_BRB,
+	MAX_SEN_NUM_BRB,
+	brl_b_drv_map,
+	brl_b_sen_map,
+	SHORT_TEST_TIME_REG_BRB,
+	SHORT_TEST_STATUS_REG_BRB,
+	SHORT_TEST_RESULT_REG_BRB,
+	DRV_DRV_SELFCODE_REG_BRB,
+	SEN_SEN_SELFCODE_REG_BRB,
+	DRV_SEN_SELFCODE_REG_BRB,
+	DIFF_CODE_DATA_REG_BRB,
+	DFT_ADC_DUMP_NUM_BRB,
+	DFT_SHORT_THRESHOLD_BRB,
+	DFT_DIFFCODE_SHORT_THRESHOLD_BRB,
+};
+
+static struct ts_short_test_info params_brd = {
+	MAX_DRV_NUM_BRD,
+	MAX_SEN_NUM_BRD,
+	brl_d_drv_map,
+	brl_d_sen_map,
+	SHORT_TEST_TIME_REG_BRD,
+	SHORT_TEST_STATUS_REG_BRD,
+	SHORT_TEST_RESULT_REG_BRD,
+	DRV_DRV_SELFCODE_REG_BRD,
+	SEN_SEN_SELFCODE_REG_BRD,
+	DRV_SEN_SELFCODE_REG_BRD,
+	DIFF_CODE_DATA_REG_BRD,
+	DFT_ADC_DUMP_NUM_BRD,
+	DFT_SHORT_THRESHOLD_BRD,
+	DFT_DIFFCODE_SHORT_THRESHOLD_BRD,
+};
+
+static struct ts_short_test_info params_not = {
+	MAX_DRV_NUM_NOT,
+	MAX_SEN_NUM_NOT,
+	not_drv_map,
+	not_sen_map,
+	SHORT_TEST_TIME_REG_NOT,
+	SHORT_TEST_STATUS_REG_NOT,
+	SHORT_TEST_RESULT_REG_NOT,
+	DRV_DRV_SELFCODE_REG_NOT,
+	SEN_SEN_SELFCODE_REG_NOT,
+	DRV_SEN_SELFCODE_REG_NOT,
+	DIFF_CODE_DATA_REG_NOT,
+	0,
+	0,
+	0,
+};
 
 struct ts_short_res {
 	u8 short_num;
@@ -192,9 +405,46 @@ struct goodix_ts_test {
 	struct ts_test_rawdata *deltadata;
 	struct ts_test_rawdata *noisedata;
 	struct ts_test_self_rawdata selfrawdata;
+	struct ts_short_test_info *params_info;
 	struct ts_short_res short_res;
 };
 static struct goodix_ts_test *ts_test;
+
+static int cal_cha_to_cha_res(int v1, int v2)
+{
+	if (cd->bus->ic_type == IC_TYPE_BERLIN_A)
+		return (v1 - v2) * 63 / v2;
+	else if (cd->bus->ic_type == IC_TYPE_BERLIN_B)
+		return (v1 - v2) * 74 / v2 + 20;
+	else if (cd->bus->ic_type == IC_TYPE_BERLIN_D)
+		return (v1 / v2 - 1) * 70 + 59;
+	else
+		return (v1 / v2 - 1) * 55 + 45;
+}
+
+static int cal_cha_to_avdd_res(int v1, int v2)
+{
+	if (cd->bus->ic_type == IC_TYPE_BERLIN_A)
+		return 64 * (2 * v2 - 25) * 40 / v1 - 40;
+	else if (cd->bus->ic_type == IC_TYPE_BERLIN_B)
+		return 64 * (2 * v2 - 25) * 99 / v1 - 60;
+	else if (cd->bus->ic_type == IC_TYPE_BERLIN_D)
+		return 64 * (2 * v2 - 25) * 93 / v1 - 20;
+	else
+		return 64 * (2 * v2 - 25) * 76 / v1 - 15;
+}
+
+static int cal_cha_to_gnd_res(int v)
+{
+	if (cd->bus->ic_type == IC_TYPE_BERLIN_A)
+		return 64148 / v - 40;
+	else if (cd->bus->ic_type == IC_TYPE_BERLIN_B)
+		return 150500 / v - 60;
+	else if (cd->bus->ic_type == IC_TYPE_BERLIN_D)
+		return 145000 / v - 15;
+	else
+		return 120000 / v - 16;
+}
 
 static int malloc_test_resource(void)
 {
@@ -204,12 +454,19 @@ static int malloc_test_resource(void)
 	if (raw_data_cnt > 0) {
 		ts_test->rawdata = kcalloc(raw_data_cnt,
 			sizeof(struct ts_test_rawdata), GFP_KERNEL);
+		if (ts_test->rawdata == NULL)
+			return -ENOMEM;
+
 		ts_test->deltadata = kcalloc(raw_data_cnt,
 			sizeof(struct ts_test_rawdata), GFP_KERNEL);
+		if (ts_test->deltadata == NULL)
+			return -ENOMEM;
 	}
 	if (noise_data_cnt > 0) {
 		ts_test->noisedata = kcalloc(noise_data_cnt,
 			sizeof(struct ts_test_rawdata), GFP_KERNEL);
+		if (ts_test->noisedata == NULL)
+			return -ENOMEM;
 	}
 
 	return 0;
@@ -231,26 +488,17 @@ static void release_test_resource(void)
 #define CHN_VDD 0xFF
 #define CHN_GND 0x7F
 #define DRV_CHANNEL_FLAG 0x80
-#define SHORT_TEST_TIME_REG_NOT 0x1479E
-#define SHORT_TEST_STATUS_REG_NOT 0x13400
-#define SHORT_TEST_RESULT_REG_NOT 0x13408
-#define DRV_DRV_SELFCODE_REG_NOT 0x13446
-#define SEN_SEN_SELFCODE_REG_NOT 0x136EE
-#define DRV_SEN_SELFCODE_REG_NOT 0x14152
-#define DIFF_CODE_DATA_REG_NOT 0x14734
-#define CAL_CHAN_TO_CHAN_RES(v1, v2) (v1 / v2 - 1) * 55 + 45
-#define CAL_CHAN_TO_AVDD_RES(v1, v2) 64 * (2 * v2 - 25) * 76 / v1 - 15
-#define CAL_CHAN_TO_GND_RES(v) 120000 / v - 16
 static u32 map_die2pin(u32 chn_num)
 {
 	int i = 0;
 	u32 res = 255;
 
 	if (chn_num & DRV_CHANNEL_FLAG)
-		chn_num = (chn_num & ~DRV_CHANNEL_FLAG) + MAX_SEN_NUM;
+		chn_num = (chn_num & ~DRV_CHANNEL_FLAG) +
+			  ts_test->params_info->max_sen_num;
 
-	for (i = 0; i < MAX_SEN_NUM; i++) {
-		if (not_sen_map[i] == chn_num) {
+	for (i = 0; i < ts_test->params_info->max_sen_num; i++) {
+		if (ts_test->params_info->sen_map[i] == chn_num) {
 			res = i;
 			break;
 		}
@@ -259,13 +507,13 @@ static u32 map_die2pin(u32 chn_num)
 	if (res != 255)
 		return res;
 	/* if cannot find in SenMap try find in DrvMap */
-	for (i = 0; i < MAX_DRV_NUM; i++) {
-		if (not_drv_map[i] == chn_num) {
+	for (i = 0; i < ts_test->params_info->max_drv_num; i++) {
+		if (ts_test->params_info->drv_map[i] == chn_num) {
 			res = i;
 			break;
 		}
 	}
-	if (i >= MAX_DRV_NUM)
+	if (i >= ts_test->params_info->max_drv_num)
 		ts_err("Faild found corrresponding channel num:%d", chn_num);
 	else
 		res |= DRV_CHANNEL_FLAG;
@@ -317,9 +565,9 @@ static int gdix_check_tx_tx_shortcircut(u8 short_ch_num)
 	u16 adc_signal = 0;
 	u8 master_pin_num, slave_pin_num;
 	u8 *data_buf;
-	u32 data_reg = DRV_DRV_SELFCODE_REG_NOT;
-	int max_drv_num = MAX_DRV_NUM;
-	int max_sen_num = MAX_SEN_NUM;
+	u32 data_reg = ts_test->params_info->drv_drv_selfcode_reg;
+	int max_drv_num = ts_test->params_info->max_drv_num;
+	int max_sen_num = ts_test->params_info->max_sen_num;
 	u16 self_capdata, short_die_num = 0;
 
 	size = 4 + max_drv_num * 2 + 2;
@@ -366,8 +614,8 @@ static int gdix_check_tx_tx_shortcircut(u8 short_ch_num)
 			if (adc_signal < ts_test->short_threshold)
 				continue;
 
-			short_r =
-				CAL_CHAN_TO_CHAN_RES(self_capdata, adc_signal);
+			short_r = (u32)cal_cha_to_cha_res(
+				self_capdata, adc_signal);
 			if (short_r < r_threshold) {
 				master_pin_num = map_die2pin(
 					short_die_num + max_sen_num);
@@ -408,8 +656,8 @@ static int gdix_check_rx_rx_shortcircut(u8 short_ch_num)
 	u16 adc_signal = 0;
 	u8 master_pin_num, slave_pin_num;
 	u8 *data_buf;
-	u32 data_reg = SEN_SEN_SELFCODE_REG_NOT;
-	int max_sen_num = MAX_SEN_NUM;
+	u32 data_reg = ts_test->params_info->sen_sen_selfcode_reg;
+	int max_sen_num = ts_test->params_info->max_sen_num;
 	u16 self_capdata, short_die_num = 0;
 
 	size = 4 + max_sen_num * 2 + 2;
@@ -454,8 +702,8 @@ static int gdix_check_rx_rx_shortcircut(u8 short_ch_num)
 			if (adc_signal < ts_test->short_threshold)
 				continue;
 
-			short_r =
-				CAL_CHAN_TO_CHAN_RES(self_capdata, adc_signal);
+			short_r = (u32)cal_cha_to_cha_res(
+				self_capdata, adc_signal);
 			if (short_r < r_threshold) {
 				master_pin_num = map_die2pin(short_die_num);
 				slave_pin_num = map_die2pin(j);
@@ -495,9 +743,9 @@ static int gdix_check_tx_rx_shortcircut(u8 short_ch_num)
 	u16 adc_signal = 0;
 	u8 master_pin_num, slave_pin_num;
 	u8 *data_buf = NULL;
-	u32 data_reg = DRV_SEN_SELFCODE_REG_NOT;
-	int max_drv_num = MAX_DRV_NUM;
-	int max_sen_num = MAX_SEN_NUM;
+	u32 data_reg = ts_test->params_info->drv_sen_selfcode_reg;
+	int max_drv_num = ts_test->params_info->max_drv_num;
+	int max_sen_num = ts_test->params_info->max_sen_num;
 	u16 self_capdata, short_die_num = 0;
 
 	size = 4 + max_drv_num * 2 + 2;
@@ -542,8 +790,8 @@ static int gdix_check_tx_rx_shortcircut(u8 short_ch_num)
 			if (adc_signal < ts_test->short_threshold)
 				continue;
 
-			short_r =
-				CAL_CHAN_TO_CHAN_RES(self_capdata, adc_signal);
+			short_r = (u32)cal_cha_to_cha_res(
+				self_capdata, adc_signal);
 			if (short_r < r_threshold) {
 				master_pin_num = map_die2pin(short_die_num);
 				slave_pin_num = map_die2pin(j + max_sen_num);
@@ -582,8 +830,8 @@ static int gdix_check_resistance_to_gnd(u16 adc_signal, u32 pos)
 	u16 chn_id_tmp = 0;
 	u8 pin_num = 0;
 	unsigned short short_type;
-	int max_drv_num = MAX_DRV_NUM;
-	int max_sen_num = MAX_SEN_NUM;
+	int max_drv_num = ts_test->params_info->max_drv_num;
+	int max_sen_num = ts_test->params_info->max_sen_num;
 
 	avdd_value = ts_test->avdd_value;
 	short_type = adc_signal & 0x8000;
@@ -593,10 +841,10 @@ static int gdix_check_resistance_to_gnd(u16 adc_signal, u32 pos)
 
 	if (short_type == 0) {
 		/* short to GND */
-		r = CAL_CHAN_TO_GND_RES(adc_signal);
+		r = cal_cha_to_gnd_res(adc_signal);
 	} else {
 		/* short to VDD */
-		r = CAL_CHAN_TO_AVDD_RES(adc_signal, avdd_value);
+		r = cal_cha_to_avdd_res(adc_signal, avdd_value);
 	}
 
 	if (pos < max_drv_num)
@@ -630,10 +878,10 @@ static int gdix_check_gndvdd_shortcircut(void)
 	int ret = 0, err = 0;
 	int size = 0, i = 0;
 	u16 adc_signal = 0;
-	u32 data_reg = DIFF_CODE_DATA_REG_NOT;
+	u32 data_reg = ts_test->params_info->diffcode_data_reg;
 	u8 *data_buf = NULL;
-	int max_drv_num = MAX_DRV_NUM;
-	int max_sen_num = MAX_SEN_NUM;
+	int max_drv_num = ts_test->params_info->max_drv_num;
+	int max_sen_num = ts_test->params_info->max_sen_num;
 
 	size = (max_drv_num + max_sen_num) * 2 + 2;
 	data_buf = kzalloc(size, GFP_KERNEL);
@@ -670,24 +918,39 @@ err_out:
 	return err;
 }
 
+#define NOTT_CHECKSUM_LEN 54
+#define BRLD_CHECKSUM_LEN 62
+#define BRLB_CHECKSUM_LEN 129
 static int goodix_shortcircut_analysis(void)
 {
 	int ret;
 	int err = 0;
+	u8 temp_buf[140];
 	test_result_t test_result;
+	int checksum_len = 0;
 
-	ret = cd->hw_ops->read(cd, SHORT_TEST_RESULT_REG_NOT,
-		(u8 *)&test_result, sizeof(test_result));
+	ret = cd->hw_ops->read(cd, ts_test->params_info->short_test_result_reg,
+		temp_buf, sizeof(temp_buf));
 	if (ret < 0) {
 		ts_err("Read TEST_RESULT_REG failed");
 		return ret;
 	}
 
-	if (checksum_cmp((u8 *)&test_result, sizeof(test_result),
+	if (cd->bus->ic_type == IC_TYPE_BERLIN_B) {
+		checksum_len = BRLB_CHECKSUM_LEN;
+	} else if (cd->bus->ic_type == IC_TYPE_BERLIN_D) {
+		checksum_len = BRLD_CHECKSUM_LEN;
+	} else if (cd->bus->ic_type == IC_TYPE_NOTTINGHAM) {
+		checksum_len = NOTT_CHECKSUM_LEN;
+	}
+
+	if (checksum_cmp(&temp_buf[sizeof(test_result)], checksum_len,
 		    CHECKSUM_MODE_U8_LE)) {
-		ts_err("shrot result checksum err");
+		ts_err("short result checksum err");
 		return -EINVAL;
 	}
+
+	memcpy((u8 *)&test_result, temp_buf, sizeof(test_result));
 
 	if (!(test_result.result & 0x0F)) {
 		ts_info(">>>>> No shortcircut");
@@ -770,8 +1033,8 @@ static int goodix_shortcircut_test(void)
 	}
 
 	/* get short test time */
-	ret = cd->hw_ops->read(
-		cd, SHORT_TEST_TIME_REG_NOT, (u8 *)&test_time, 2);
+	ret = cd->hw_ops->read(cd, ts_test->params_info->short_test_time_reg,
+		(u8 *)&test_time, 2);
 	if (ret < 0) {
 		ts_err("Failed to get test_time, default %dms",
 			DEFAULT_TEST_TIME_MS);
@@ -793,8 +1056,9 @@ static int goodix_shortcircut_test(void)
 	msleep(test_time);
 	retry = 50;
 	while (retry--) {
-		ret = cd->hw_ops->read(
-			cd, SHORT_TEST_STATUS_REG_NOT, &status, 1);
+		ret = cd->hw_ops->read(cd,
+			ts_test->params_info->short_test_status_reg, &status,
+			1);
 		if (!ret && status == SHORT_TEST_FINISH_FLAG)
 			break;
 		msleep(50);
@@ -830,18 +1094,23 @@ typedef struct __attribute__((packed)) {
 #define FLASH_CMD_STATE_OKAY 0x07
 static int goodix_flash_cmd(uint8_t cmd, uint8_t status, int retry_count)
 {
-	struct goodix_ts_cmd temp_cmd;
+	u8 cmd_buf[] = { 0x00, 0x00, 0x04, 0x00, 0x00, 0x00 };
 	int ret;
 	int i;
 	u8 r_sta;
 
-	temp_cmd.len = 4;
-	temp_cmd.cmd = cmd;
-	ret = cd->hw_ops->send_cmd(cd, &temp_cmd);
+	cmd_buf[3] = cmd;
+	goodix_append_checksum(&cmd_buf[2], 2, CHECKSUM_MODE_U8_LE);
+	ret = cd->hw_ops->write(
+		cd, cd->ic_info.misc.cmd_addr, cmd_buf, sizeof(cmd_buf));
 	if (ret < 0)
 		return ret;
 
+	if (retry_count == 0)
+		return 0;
+
 	for (i = 0; i < retry_count; i++) {
+		usleep_range(2000, 2100);
 		ret = cd->hw_ops->read(
 			cd, cd->ic_info.misc.cmd_addr, &r_sta, 1);
 		if (ret == 0 && r_sta == status)
@@ -858,7 +1127,6 @@ static int goodix_flash_read(u32 addr, u8 *buf, int len)
 	int ret;
 	u8 *tmp_buf;
 	u32 buffer_addr = cd->ic_info.misc.fw_buffer_addr;
-	struct goodix_ts_cmd temp_cmd;
 	uint32_t checksum = 0;
 	flash_head_info_t head_info;
 	u8 *p = (u8 *)&head_info.address;
@@ -900,8 +1168,8 @@ static int goodix_flash_read(u32 addr, u8 *buf, int len)
 		goto read_end;
 	}
 
-	checksum = 0;
-	for (i = 0; i < len + sizeof(flash_head_info_t) - 4; i += 2)
+	checksum = len % 2 ? tmp_buf[len + sizeof(flash_head_info_t) - 1] : 0;
+	for (i = 0; i < len + sizeof(flash_head_info_t) - 6; i += 2)
 		checksum += tmp_buf[4 + i] | (tmp_buf[5 + i] << 8);
 
 	if (checksum != le32_to_cpup((__le32 *)tmp_buf)) {
@@ -913,9 +1181,7 @@ static int goodix_flash_read(u32 addr, u8 *buf, int len)
 	memcpy(buf, tmp_buf + sizeof(flash_head_info_t), len);
 	ret = 0;
 read_end:
-	temp_cmd.len = 4;
-	temp_cmd.cmd = 0x0C;
-	cd->hw_ops->send_cmd(cd, &temp_cmd);
+	goodix_flash_cmd(0x0C, 0, 0);
 	return ret;
 }
 
@@ -956,8 +1222,6 @@ static const struct seq_operations seq_ops = {
 
 static int driver_test_open(struct inode *inode, struct file *file)
 {
-	memset(wbuf, 0, sizeof(wbuf));
-
 	return seq_open(file, &seq_ops);
 }
 
@@ -1302,6 +1566,12 @@ static void goodix_save_test_result(bool is_brief)
 				ts_test->result[GTP_CAP_TEST] ? "PASS"
 							      : "FAIL");
 		}
+		if (ts_test->item[GTP_DELTA_TEST]) {
+			index += sprintf(&rbuf[index], "Delta test:\n");
+			index += sprintf(&rbuf[index], "%s\n",
+				ts_test->result[GTP_DELTA_TEST] ? "PASS"
+								: "FAIL");
+		}
 		if (ts_test->item[GTP_SHORT_TEST]) {
 			index += sprintf(&rbuf[index], "Short test:\n");
 			index += sprintf(&rbuf[index], "%s\n",
@@ -1459,13 +1729,13 @@ static int goodix_obtain_testlimits(void)
 	struct device *dev = &cd->pdev->dev;
 	int tx = cd->ic_info.parm.drv_num;
 	int rx = cd->ic_info.parm.sen_num;
-	char limit_file[100] = { 0 };
+	char *limit_file = cd->board_data.test_limits_name;
 	char *temp_buf = NULL;
+	char *raw_limit_min = CSV_TP_SPECIAL_RAW_MIN;
+	char *raw_limit_max = CSV_TP_SPECIAL_RAW_MAX;
 	s16 data_buf[7];
 	int ret;
 
-	sprintf(limit_file, "goodix_test_limits_%d.csv",
-		cd->fw_version.sensor_id);
 	ts_info("limit_file_name:%s", limit_file);
 
 	ret = request_firmware(&firmware, limit_file, dev);
@@ -1487,16 +1757,21 @@ static int goodix_obtain_testlimits(void)
 	memcpy(temp_buf, firmware->data, firmware->size);
 
 	if (ts_test->item[GTP_CAP_TEST]) {
+		if (ts_test->freq > 0) {
+			raw_limit_min = CSV_TP_SPECIAL_FREQ_RAW_MIN;
+			raw_limit_max = CSV_IP_SPECIAL_FREQ_RAW_MAX;
+		}
+
 		/* obtain mutual_raw min */
-		ret = parse_csvfile(temp_buf, firmware->size,
-			CSV_TP_SPECIAL_RAW_MIN, ts_test->min_limits, rx, tx);
+		ret = parse_csvfile(temp_buf, firmware->size, raw_limit_min,
+			ts_test->min_limits, rx, tx);
 		if (ret < 0) {
 			ts_err("Failed get min_limits");
 			goto exit_free;
 		}
 		/* obtain mutual_raw max */
-		ret = parse_csvfile(temp_buf, firmware->size,
-			CSV_TP_SPECIAL_RAW_MAX, ts_test->max_limits, rx, tx);
+		ret = parse_csvfile(temp_buf, firmware->size, raw_limit_max,
+			ts_test->max_limits, rx, tx);
 		if (ret < 0) {
 			ts_err("Failed get max_limits");
 			goto exit_free;
@@ -1555,6 +1830,13 @@ static int goodix_obtain_testlimits(void)
 		ts_test->r_drv_gnd_threshold = data_buf[4];
 		ts_test->r_sen_gnd_threshold = data_buf[5];
 		ts_test->avdd_value = data_buf[6];
+
+		if (cd->bus->ic_type == IC_TYPE_BERLIN_B)
+			ts_test->params_info = &params_brb;
+		else if (cd->bus->ic_type == IC_TYPE_BERLIN_D)
+			ts_test->params_info = &params_brd;
+		else if (cd->bus->ic_type == IC_TYPE_NOTTINGHAM)
+			ts_test->params_info = &params_not;
 	}
 
 exit_free:
@@ -1618,7 +1900,7 @@ static int goodix_delta_test(void)
 
 static int goodix_open_test(void)
 {
-	unsigned char tmp_buf[GOODIX_MAX_FRAMEDATA_LEN];
+	u8 *tmp_buf;
 	struct goodix_ts_cmd temp_cmd;
 	int tx = cd->ic_info.parm.drv_num;
 	int rx = cd->ic_info.parm.sen_num;
@@ -1637,6 +1919,10 @@ static int goodix_open_test(void)
 		   cd->ic_info.misc.fw_attr_len + cd->ic_info.misc.fw_log_len +
 		   8;
 
+	tmp_buf = kzalloc(GOODIX_MAX_FRAMEDATA_LEN, GFP_KERNEL);
+	if (tmp_buf == NULL)
+		return -ENOMEM;
+
 	/* open test prepare */
 	temp_cmd.cmd = 0x90;
 	temp_cmd.data[0] = 0x84;
@@ -1644,7 +1930,7 @@ static int goodix_open_test(void)
 	ret = cd->hw_ops->send_cmd(cd, &temp_cmd);
 	if (ret < 0) {
 		ts_err("send rawdata cmd failed");
-		return ret;
+		goto exit;
 	}
 
 	/* switch freq */
@@ -1658,7 +1944,7 @@ static int goodix_open_test(void)
 		ret = cd->hw_ops->send_cmd(cd, &temp_cmd);
 		if (ret < 0) {
 			ts_err("set freq %d failed", ts_test->freq);
-			return ret;
+			goto exit;
 		}
 	}
 
@@ -1688,7 +1974,7 @@ static int goodix_open_test(void)
 		}
 
 		cd->hw_ops->read(cd, raw_addr, tmp_buf, tx * rx * 2);
-		goodix_rotate_abcd2cbad(tx, rx, (s16 *)tmp_buf);
+		goodix_rotate_abcd2cbad(tx, rx, (s16 *)tmp_buf, NULL);
 		memcpy((u8 *)ts_test->rawdata[i].data, tmp_buf, tx * rx * 2);
 	}
 
@@ -1716,12 +2002,13 @@ static int goodix_open_test(void)
 		ts_test->result[GTP_DELTA_TEST] = TEST_OK;
 
 exit:
+	kfree(tmp_buf);
 	return ret;
 }
 
 static int goodix_self_open_test(void)
 {
-	unsigned char tmp_buf[GOODIX_MAX_FRAMEDATA_LEN];
+	u8 *tmp_buf;
 	struct goodix_ts_cmd temp_cmd;
 	int tx = cd->ic_info.parm.drv_num;
 	int rx = cd->ic_info.parm.sen_num;
@@ -1738,6 +2025,10 @@ static int goodix_self_open_test(void)
 		   cd->ic_info.misc.fw_attr_len + cd->ic_info.misc.fw_log_len +
 		   cd->ic_info.misc.mutual_struct_len + 10;
 
+	tmp_buf = kzalloc(GOODIX_MAX_FRAMEDATA_LEN, GFP_KERNEL);
+	if (tmp_buf == NULL)
+		return -ENOMEM;
+
 	/* test prepare */
 	temp_cmd.cmd = 0x90;
 	temp_cmd.data[0] = 0x84;
@@ -1745,7 +2036,7 @@ static int goodix_self_open_test(void)
 	ret = cd->hw_ops->send_cmd(cd, &temp_cmd);
 	if (ret < 0) {
 		ts_err("send rawdata cmd failed");
-		return ret;
+		goto exit;
 	}
 
 	/* discard the first few frames */
@@ -1789,12 +2080,13 @@ static int goodix_self_open_test(void)
 	}
 
 exit:
+	kfree(tmp_buf);
 	return ret;
 }
 
 static int goodix_noise_test(void)
 {
-	unsigned char tmp_buf[GOODIX_MAX_FRAMEDATA_LEN];
+	u8 *tmp_buf;
 	struct goodix_ts_cmd temp_cmd;
 	int tx = cd->ic_info.parm.drv_num;
 	int rx = cd->ic_info.parm.sen_num;
@@ -1811,6 +2103,10 @@ static int goodix_noise_test(void)
 		   cd->ic_info.misc.fw_attr_len + cd->ic_info.misc.fw_log_len +
 		   8;
 
+	tmp_buf = kzalloc(GOODIX_MAX_FRAMEDATA_LEN, GFP_KERNEL);
+	if (tmp_buf == NULL)
+		return -ENOMEM;
+
 	/* open test prepare */
 	temp_cmd.cmd = 0x90;
 	temp_cmd.data[0] = 0x82;
@@ -1818,7 +2114,7 @@ static int goodix_noise_test(void)
 	ret = cd->hw_ops->send_cmd(cd, &temp_cmd);
 	if (ret < 0) {
 		ts_err("send rawdata cmd failed");
-		return ret;
+		goto exit;
 	}
 
 	/* discard the first few frames */
@@ -1847,7 +2143,7 @@ static int goodix_noise_test(void)
 		}
 
 		cd->hw_ops->read(cd, raw_addr, tmp_buf, tx * rx * 2);
-		goodix_rotate_abcd2cbad(tx, rx, (s16 *)tmp_buf);
+		goodix_rotate_abcd2cbad(tx, rx, (s16 *)tmp_buf, NULL);
 		memcpy((u8 *)ts_test->noisedata[i].data, tmp_buf, tx * rx * 2);
 	}
 
@@ -1867,6 +2163,7 @@ static int goodix_noise_test(void)
 	}
 
 exit:
+	kfree(tmp_buf);
 	return ret;
 }
 
@@ -1923,16 +2220,23 @@ static int goodix_auto_test(bool is_brief)
 static void goodix_auto_noise_test(u16 cnt, int threshold)
 {
 	struct goodix_ts_cmd temp_cmd;
+	struct goodix_ts_cmd rb_cmd;
 	u32 sync_addr = cd->ic_info.misc.frame_data_addr;
 	u32 raw_addr;
 	int tx = cd->ic_info.parm.drv_num;
 	int rx = cd->ic_info.parm.sen_num;
-	s16 tmp_buf[MAX_DRV_NUM * MAX_SEN_NUM];
+	s16 *tmp_buf;
 	int tmp_val;
 	u8 status;
+	int test_try = 2;
+	int ret = 0;
 	int retry = 10;
 	int err_cnt = 0;
 	int i;
+
+	tmp_buf = kcalloc(MAX_DRV_NUM * MAX_SEN_NUM, 2, GFP_KERNEL);
+	if (tmp_buf == NULL)
+		return;
 
 	raw_addr = cd->ic_info.misc.frame_data_addr +
 		   cd->ic_info.misc.frame_data_head_len +
@@ -1942,28 +2246,33 @@ static void goodix_auto_noise_test(u16 cnt, int threshold)
 	cd->hw_ops->irq_enable(cd, false);
 	goodix_ts_blocking_notify(NOTIFY_ESD_OFF, NULL);
 
+restart:
 	temp_cmd.len = 0x07;
 	temp_cmd.cmd = 0x90;
 	temp_cmd.data[0] = 0x86;
 	temp_cmd.data[1] = cnt & 0xFF;
 	temp_cmd.data[2] = (cnt >> 8) & 0xFF;
 	cd->hw_ops->send_cmd(cd, &temp_cmd);
+	cd->hw_ops->read(
+		cd, cd->ic_info.misc.cmd_addr, rb_cmd.buf, sizeof(rb_cmd));
+	ts_info("rb_cmd:%*ph", (int)sizeof(rb_cmd), rb_cmd.buf);
 
 	msleep(cnt * 20);
 
 	while (retry--) {
 		cd->hw_ops->read(cd, sync_addr, &status, 1);
-		if (status == 0x80)
+		if (status & 0x80)
 			break;
 		usleep_range(5000, 5100);
 	}
 	if (retry < 0) {
 		ts_err("noise data not ready, status[%x]", status);
+		ret = -EINVAL;
 		goto exit;
 	}
 
 	cd->hw_ops->read(cd, raw_addr, (u8 *)tmp_buf, tx * rx * 2);
-	goodix_rotate_abcd2cbad(tx, rx, tmp_buf);
+	goodix_rotate_abcd2cbad(tx, rx, tmp_buf, NULL);
 	index += sprintf(&rbuf[index], "max:\n");
 	for (i = 0; i < tx * rx; i++) {
 		tmp_val = tmp_buf[i];
@@ -1979,16 +2288,17 @@ static void goodix_auto_noise_test(u16 cnt, int threshold)
 	retry = 10;
 	while (retry--) {
 		cd->hw_ops->read(cd, sync_addr, &status, 1);
-		if (status == 0x80)
+		if (status & 0x80)
 			break;
 		usleep_range(5000, 5100);
 	}
 	if (retry < 0) {
 		ts_err("noise data not ready, status[%x]", status);
+		ret = -EINVAL;
 		goto exit;
 	}
 	cd->hw_ops->read(cd, raw_addr, (u8 *)tmp_buf, tx * rx * 2);
-	goodix_rotate_abcd2cbad(tx, rx, tmp_buf);
+	goodix_rotate_abcd2cbad(tx, rx, tmp_buf, NULL);
 	index += sprintf(&rbuf[index], "min:\n");
 	for (i = 0; i < tx * rx; i++) {
 		tmp_val = tmp_buf[i];
@@ -2006,6 +2316,13 @@ static void goodix_auto_noise_test(u16 cnt, int threshold)
 
 exit:
 	cd->hw_ops->reset(cd, 100);
+	if (ret < 0 && --test_try > 0) {
+		ts_err("auto noise running failed, retry:%d", test_try);
+		ret = 0;
+		index = 0;
+		goto restart;
+	}
+	kfree(tmp_buf);
 	cd->hw_ops->irq_enable(cd, true);
 	goodix_ts_blocking_notify(NOTIFY_ESD_ON, NULL);
 }
@@ -2017,7 +2334,7 @@ static int get_cap_data(uint8_t *type)
 	int rx = cd->ic_info.parm.sen_num;
 	u8 val;
 	int retry = 20;
-	u8 frame_buf[GOODIX_MAX_FRAMEDATA_LEN];
+	u8 *frame_buf;
 	u32 flag_addr = cd->ic_info.misc.frame_data_addr;
 	u32 mutual_addr;
 	u32 self_addr;
@@ -2037,6 +2354,10 @@ static int get_cap_data(uint8_t *type)
 		       cd->ic_info.misc.frame_data_head_len +
 		       cd->ic_info.misc.fw_attr_len +
 		       cd->ic_info.misc.fw_log_len + 2;
+
+	frame_buf = kzalloc(GOODIX_MAX_FRAMEDATA_LEN, GFP_KERNEL);
+	if (frame_buf == NULL)
+		return -ENOMEM;
 
 	/* disable irq & close esd */
 	cd->hw_ops->irq_enable(cd, false);
@@ -2100,7 +2421,7 @@ static int get_cap_data(uint8_t *type)
 			ts_err("read frame data failed");
 			goto exit;
 		}
-		goodix_rotate_abcd2cbad(tx, rx, (s16 *)frame_buf);
+		goodix_rotate_abcd2cbad(tx, rx, (s16 *)frame_buf, NULL);
 		for (i = 0; i < tx * rx; i++) {
 			index += sprintf(
 				&rbuf[index], "%5d,", *((s16 *)frame_buf + i));
@@ -2124,6 +2445,7 @@ static int get_cap_data(uint8_t *type)
 	}
 
 exit:
+	kfree(frame_buf);
 	temp_cmd.cmd = 0x90;
 	temp_cmd.data[0] = 0;
 	temp_cmd.len = 5;
@@ -2144,7 +2466,6 @@ static void goodix_set_sense_mode(u8 val)
 	if (val == 1) {
 		/* normal mode */
 		index = sprintf(rbuf, "switch to coordinate mode\n");
-		cd->hw_ops->resume(cd);
 		cd->hw_ops->send_cmd(cd, &temp_cmd);
 		goodix_ts_blocking_notify(NOTIFY_ESD_ON, NULL);
 		cd->hw_ops->irq_enable(cd, true);
@@ -2153,7 +2474,6 @@ static void goodix_set_sense_mode(u8 val)
 		/* gesture mode */
 		index = sprintf(rbuf, "switch to gesture mode\n");
 		goodix_ts_blocking_notify(NOTIFY_ESD_OFF, NULL);
-		cd->hw_ops->resume(cd);
 		cd->hw_ops->gesture(cd, 0);
 		cd->hw_ops->irq_enable(cd, true);
 		atomic_set(&cd->suspended, 1);
@@ -2170,32 +2490,19 @@ static void goodix_set_scan_mode(u8 val)
 {
 	struct goodix_ts_cmd temp_cmd;
 
+	temp_cmd.len = 5;
+	temp_cmd.cmd = 0x9F;
+
 	if (val == 0) {
-		temp_cmd.len = 5;
-		temp_cmd.cmd = 0x9F;
 		temp_cmd.data[0] = 0;
-		cd->hw_ops->send_cmd(cd, &temp_cmd);
-		temp_cmd.len = 6;
-		temp_cmd.cmd = 0x25;
-		temp_cmd.data[0] = 0;
-		temp_cmd.data[1] = 0;
 		ts_info("set scan mode to default");
 		index = sprintf(rbuf, "set scan mode to default\n");
 	} else if (val == 1) {
-		temp_cmd.len = 5;
-		temp_cmd.cmd = 0x9F;
-		temp_cmd.data[0] = 1;
+		temp_cmd.data[0] = 3;
 		ts_info("set scan mode to idle");
 		index = sprintf(rbuf, "set scan mode to idle\n");
 	} else {
-		temp_cmd.len = 5;
-		temp_cmd.cmd = 0x9F;
-		temp_cmd.data[0] = 0;
-		cd->hw_ops->send_cmd(cd, &temp_cmd);
-		temp_cmd.len = 6;
-		temp_cmd.cmd = 0x25;
-		temp_cmd.data[0] = 0xff;
-		temp_cmd.data[1] = 0xff;
+		temp_cmd.data[0] = 2;
 		ts_info("set scan mode to active");
 		index = sprintf(rbuf, "set scan mode to active\n");
 	}
@@ -2205,38 +2512,23 @@ static void goodix_set_scan_mode(u8 val)
 
 static void goodix_get_scan_mode(void)
 {
-	u32 cmd_addr = cd->ic_info.misc.cmd_addr;
-	u8 cmd_buf[] = { 0x00, 0x00, 0x05, 0xC5, 0x01, 0xCB, 0x00 };
-	u8 rcv_buf[2];
-	int retry = 20;
+	u8 status;
 
-	cd->hw_ops->write(cd, cmd_addr, cmd_buf, sizeof(cmd_buf));
-	while (retry--) {
-		usleep_range(2000, 2100);
-		cd->hw_ops->read(cd, cmd_addr, rcv_buf, sizeof(rcv_buf));
-		if (rcv_buf[0] == 0x80 && rcv_buf[1] == 0x80)
-			break;
-	}
-	if (retry < 0) {
-		ts_err("failed get scan mode, sta[%x] ack[%x]", rcv_buf[0],
-			rcv_buf[1]);
-		return;
-	}
-	cd->hw_ops->read(cd, 0x10184, rcv_buf, sizeof(rcv_buf));
-	ts_info("rcv_buf:%x %x", rcv_buf[0], rcv_buf[1]);
+	cd->hw_ops->read(cd, 0x10219, &status, 1);
+	ts_info("ic status:%d", status);
 
-	if (rcv_buf[1] == 1) {
+	if (status == 1) {
 		index = sprintf(rbuf, "normal active\n");
-	} else if (rcv_buf[1] == 2) {
+	} else if (status == 2) {
 		index = sprintf(rbuf, "normal idle\n");
-	} else if (rcv_buf[1] == 3) {
+	} else if (status == 3) {
 		index = sprintf(rbuf, "lowpower active\n");
-	} else if (rcv_buf[1] == 4) {
+	} else if (status == 4) {
 		index = sprintf(rbuf, "lowpower idle\n");
-	} else if (rcv_buf[1] == 5) {
+	} else if (status == 5) {
 		index = sprintf(rbuf, "sleep\n");
 	} else {
-		index = sprintf(rbuf, "invalid mode %d\n", rcv_buf[1]);
+		index = sprintf(rbuf, "invalid mode %d\n", status);
 	}
 }
 
@@ -2261,20 +2553,29 @@ static void goodix_set_continue_mode(u8 val)
 static void goodix_read_config(void)
 {
 	int ret;
-	u8 cfg_buf[2500];
+	u8 *cfg_buf;
 	u32 cfg_id;
 	u8 cfg_ver;
 
-	ret = cd->hw_ops->read_config(cd, cfg_buf, sizeof(cfg_buf));
+	cfg_buf = kzalloc(GOODIX_CFG_MAX_SIZE, GFP_KERNEL);
+	if (cfg_buf == NULL) {
+		ts_err("failed to alloc cfg buffer");
+		return;
+	}
+
+	ret = cd->hw_ops->read_config(cd, cfg_buf, GOODIX_CFG_MAX_SIZE);
 	if (ret < 0) {
 		ts_err("read config failed");
-		return;
+		goto exit;
 	}
 
 	cfg_id = le32_to_cpup((__le32 *)&cfg_buf[30]);
 	cfg_ver = cfg_buf[34];
 	index = sprintf(
 		rbuf, "config_id:0x%X config_ver:0x%02X\n", cfg_id, cfg_ver);
+
+exit:
+	kfree(cfg_buf);
 }
 
 static void goodix_get_fw_status(void)
@@ -2289,6 +2590,18 @@ static void goodix_get_fw_status(void)
 		 cd->ic_info.misc.fw_attr_len;
 	status_addr = offset + 38;
 	noise_lv_addr = offset + 65;
+
+	cd->hw_ops->read(cd, 0x1021A, &val, 1);
+	index += sprintf(
+		&rbuf[index], "set_highsense_mode[%d] ", (val >> 6) & 0x01);
+	index +=
+		sprintf(&rbuf[index], "set_noise_mode[%d] ", (val >> 4) & 0x03);
+	index +=
+		sprintf(&rbuf[index], "set_water_mode[%d] ", (val >> 3) & 0x01);
+	index += sprintf(&rbuf[index], "set_grip_mode[%d] ", (val >> 2) & 0x01);
+	index += sprintf(&rbuf[index], "set_palm_mode[%d] ", (val >> 1) & 0x01);
+	index += sprintf(
+		&rbuf[index], "set_heatmap_mode[%d]\n", (val >> 0) & 0x01);
 
 	cd->hw_ops->read(cd, status_addr, &val, 1);
 	ts_info("addr:0x%04x fw_status:0x%02X", status_addr, val);
@@ -2367,34 +2680,34 @@ static void goodix_set_custom_mode(u8 type, u8 val)
 {
 	struct goodix_ts_cmd temp_cmd;
 
-	temp_cmd.len = 6;
-	temp_cmd.cmd = 0xC7;
-	temp_cmd.data[0] = type;
-
-	if (type == PALM_FUNC)
-		index += sprintf(&rbuf[index], "palm ");
-	else if (type == NOISE_FUNC)
-		index += sprintf(&rbuf[index], "noise ");
-	else if (type == WATER_FUNC)
-		index += sprintf(&rbuf[index], "water ");
-	else {
+	if (type == PALM_FUNC) {
+		index = sprintf(&rbuf[index], "set palm %s\n",
+			val ? "enabled" : "disabled");
+	} else if (type == NOISE_FUNC) {
+		if (val == 0) {
+			index = sprintf(&rbuf[index], "set noise disabled\n");
+		} else if (val == 1) {
+			index = sprintf(&rbuf[index], "set noise enabled\n");
+		} else if (val == 2) {
+			index = sprintf(&rbuf[index], "set noise lv0\n");
+		} else {
+			index = sprintf(&rbuf[index], "set noise lv1\n");
+		}
+	} else if (type == WATER_FUNC) {
+		index = sprintf(&rbuf[index], "set water %s\n",
+			val ? "enabled" : "disabled");
+	} else if (type == GRIP_FUNC) {
+		index = sprintf(&rbuf[index], "set grip %s\n",
+			val ? "enabled" : "disabled");
+	} else {
 		ts_err("invalid type, %d", type);
 		return;
 	}
 
-	if (val == 1) {
-		ts_info("restore");
-		index += sprintf(&rbuf[index], "restore\n");
-		temp_cmd.data[1] = 0;
-	} else if (val == 0) {
-		ts_info("disabled");
-		index += sprintf(&rbuf[index], "disabled\n");
-		temp_cmd.data[1] = 1;
-	} else {
-		ts_err("invalid val, %d", val);
-		return;
-	}
-
+	temp_cmd.len = 6;
+	temp_cmd.cmd = 0xC7;
+	temp_cmd.data[0] = type;
+	temp_cmd.data[1] = val;
 	cd->hw_ops->send_cmd(cd, &temp_cmd);
 }
 
@@ -2415,85 +2728,105 @@ static int obtain_param(char **buf)
 	return val;
 }
 
-static int goodix_parse_gesture_param(char **buf)
+static int goodix_parse_gesture_param(u8 type, char **buf)
 {
-	gesture_param.length = 50;
-	gesture_param.st_min_x = obtain_param(buf);
-	gesture_param.st_max_x = obtain_param(buf);
-	gesture_param.st_min_y = obtain_param(buf);
-	gesture_param.st_max_y = obtain_param(buf);
-	gesture_param.st_min_count = obtain_param(buf);
-	gesture_param.st_max_count = obtain_param(buf);
-	gesture_param.st_motion_tolerance = obtain_param(buf);
-	gesture_param.st_max_size = obtain_param(buf);
-	gesture_param.lp_min_x = obtain_param(buf);
-	gesture_param.lp_max_x = obtain_param(buf);
-	gesture_param.lp_min_y = obtain_param(buf);
-	gesture_param.lp_max_y = obtain_param(buf);
-	gesture_param.lp_min_count = obtain_param(buf);
-	gesture_param.lp_max_size = obtain_param(buf);
-	gesture_param.lp_marginal_min_x = obtain_param(buf);
-	gesture_param.lp_marginal_max_x = obtain_param(buf);
-	gesture_param.lp_marginal_min_y = obtain_param(buf);
-	gesture_param.lp_marginal_max_y = obtain_param(buf);
-	gesture_param.lp_monitor_chan_min_tx = obtain_param(buf);
-	gesture_param.lp_monitor_chan_max_tx = obtain_param(buf);
-	gesture_param.lp_monitor_chan_min_rx = obtain_param(buf);
-	gesture_param.lp_monitor_chan_max_rx = obtain_param(buf);
-	gesture_param.lp_min_node_count = obtain_param(buf);
-	gesture_param.lp_motion_tolerance_inner = obtain_param(buf);
-	gesture_param.lp_motion_tolerance_outer = obtain_param(buf);
-	goodix_append_checksum(gesture_param.buf, 48, CHECKSUM_MODE_U8_LE);
-
-	ts_info("st_min_x:                  %d", gesture_param.st_min_x);
-	ts_info("st_max_x:                  %d", gesture_param.st_max_x);
-	ts_info("st_min_y:                  %d", gesture_param.st_min_y);
-	ts_info("st_max_y:                  %d", gesture_param.st_max_y);
-	ts_info("st_min_count:              %d", gesture_param.st_min_count);
-	ts_info("st_max_count:              %d", gesture_param.st_max_count);
-	ts_info("st_motion_tolerance:       %d",
-		gesture_param.st_motion_tolerance);
-	ts_info("st_max_size:               %d", gesture_param.st_max_size);
-	ts_info("lp_min_x:                  %d", gesture_param.lp_min_x);
-	ts_info("lp_max_x:                  %d", gesture_param.lp_max_x);
-	ts_info("lp_min_y:                  %d", gesture_param.lp_min_y);
-	ts_info("lp_max_y:                  %d", gesture_param.lp_max_y);
-	ts_info("lp_min_count:              %d", gesture_param.lp_min_count);
-	ts_info("lp_max_size:               %d", gesture_param.lp_max_size);
-	ts_info("lp_marginal_min_x:         %d",
-		gesture_param.lp_marginal_min_x);
-	ts_info("lp_marginal_max_x:         %d",
-		gesture_param.lp_marginal_max_x);
-	ts_info("lp_marginal_min_y:         %d",
-		gesture_param.lp_marginal_min_y);
-	ts_info("lp_marginal_max_y:         %d",
-		gesture_param.lp_marginal_max_y);
-	ts_info("lp_monitor_chan_min_tx:    %d",
-		gesture_param.lp_monitor_chan_min_tx);
-	ts_info("lp_monitor_chan_max_tx:    %d",
-		gesture_param.lp_monitor_chan_max_tx);
-	ts_info("lp_monitor_chan_min_rx:    %d",
-		gesture_param.lp_monitor_chan_min_rx);
-	ts_info("lp_monitor_chan_max_rx:    %d",
-		gesture_param.lp_monitor_chan_max_rx);
-	ts_info("lp_min_node_count:         %d",
-		gesture_param.lp_min_node_count);
-	ts_info("lp_motion_tolerance_inner: %d",
-		gesture_param.lp_motion_tolerance_inner);
-	ts_info("lp_motion_tolerance_outer: %d",
-		gesture_param.lp_motion_tolerance_outer);
+	if (type == GESTURE_STTW) {
+		gesture_param_st.length = sizeof(gesture_param_st);
+		gesture_param_st.type = type;
+		gesture_param_st.st_min_x = obtain_param(buf);
+		gesture_param_st.st_max_x = obtain_param(buf);
+		gesture_param_st.st_min_y = obtain_param(buf);
+		gesture_param_st.st_max_y = obtain_param(buf);
+		gesture_param_st.st_min_count = obtain_param(buf);
+		gesture_param_st.st_max_count = obtain_param(buf);
+		gesture_param_st.st_motion_tolerance = obtain_param(buf);
+		gesture_param_st.st_max_size = obtain_param(buf);
+		goodix_append_checksum(gesture_param_st.buf,
+			sizeof(gesture_param_st) - 2, CHECKSUM_MODE_U8_LE);
+		ts_info("st_min_x:                  %d",
+			gesture_param_st.st_min_x);
+		ts_info("st_max_x:                  %d",
+			gesture_param_st.st_max_x);
+		ts_info("st_min_y:                  %d",
+			gesture_param_st.st_min_y);
+		ts_info("st_max_y:                  %d",
+			gesture_param_st.st_max_y);
+		ts_info("st_min_count:              %d",
+			gesture_param_st.st_min_count);
+		ts_info("st_max_count:              %d",
+			gesture_param_st.st_max_count);
+		ts_info("st_motion_tolerance:       %d",
+			gesture_param_st.st_motion_tolerance);
+		ts_info("st_max_size:               %d",
+			gesture_param_st.st_max_size);
+	} else {
+		gesture_param_lp.length = sizeof(gesture_param_lp);
+		gesture_param_lp.type = type;
+		gesture_param_lp.lp_min_x = obtain_param(buf);
+		gesture_param_lp.lp_max_x = obtain_param(buf);
+		gesture_param_lp.lp_min_y = obtain_param(buf);
+		gesture_param_lp.lp_max_y = obtain_param(buf);
+		gesture_param_lp.lp_min_count = obtain_param(buf);
+		gesture_param_lp.lp_max_size = obtain_param(buf);
+		gesture_param_lp.lp_marginal_min_x = obtain_param(buf);
+		gesture_param_lp.lp_marginal_max_x = obtain_param(buf);
+		gesture_param_lp.lp_marginal_min_y = obtain_param(buf);
+		gesture_param_lp.lp_marginal_max_y = obtain_param(buf);
+		gesture_param_lp.lp_monitor_chan_min_tx = obtain_param(buf);
+		gesture_param_lp.lp_monitor_chan_max_tx = obtain_param(buf);
+		gesture_param_lp.lp_monitor_chan_min_rx = obtain_param(buf);
+		gesture_param_lp.lp_monitor_chan_max_rx = obtain_param(buf);
+		gesture_param_lp.lp_min_node_count = obtain_param(buf);
+		gesture_param_lp.lp_motion_tolerance_inner = obtain_param(buf);
+		gesture_param_lp.lp_motion_tolerance_outer = obtain_param(buf);
+		goodix_append_checksum(gesture_param_lp.buf,
+			sizeof(gesture_param_lp) - 2, CHECKSUM_MODE_U8_LE);
+		ts_info("lp_min_x:                  %d",
+			gesture_param_lp.lp_min_x);
+		ts_info("lp_max_x:                  %d",
+			gesture_param_lp.lp_max_x);
+		ts_info("lp_min_y:                  %d",
+			gesture_param_lp.lp_min_y);
+		ts_info("lp_max_y:                  %d",
+			gesture_param_lp.lp_max_y);
+		ts_info("lp_min_count:              %d",
+			gesture_param_lp.lp_min_count);
+		ts_info("lp_max_size:               %d",
+			gesture_param_lp.lp_max_size);
+		ts_info("lp_marginal_min_x:         %d",
+			gesture_param_lp.lp_marginal_min_x);
+		ts_info("lp_marginal_max_x:         %d",
+			gesture_param_lp.lp_marginal_max_x);
+		ts_info("lp_marginal_min_y:         %d",
+			gesture_param_lp.lp_marginal_min_y);
+		ts_info("lp_marginal_max_y:         %d",
+			gesture_param_lp.lp_marginal_max_y);
+		ts_info("lp_monitor_chan_min_tx:    %d",
+			gesture_param_lp.lp_monitor_chan_min_tx);
+		ts_info("lp_monitor_chan_max_tx:    %d",
+			gesture_param_lp.lp_monitor_chan_max_tx);
+		ts_info("lp_monitor_chan_min_rx:    %d",
+			gesture_param_lp.lp_monitor_chan_min_rx);
+		ts_info("lp_monitor_chan_max_rx:    %d",
+			gesture_param_lp.lp_monitor_chan_max_rx);
+		ts_info("lp_min_node_count:         %d",
+			gesture_param_lp.lp_min_node_count);
+		ts_info("lp_motion_tolerance_inner: %d",
+			gesture_param_lp.lp_motion_tolerance_inner);
+		ts_info("lp_motion_tolerance_outer: %d",
+			gesture_param_lp.lp_motion_tolerance_outer);
+	}
 
 	return 0;
 }
 
-static void goodix_set_gesture_param(void)
+static void goodix_set_gesture_param(u8 type)
 {
 	struct goodix_ts_cmd temp_cmd;
 	u32 cmd_reg = cd->ic_info.misc.cmd_addr;
+	u32 fw_buffer_addr = cd->ic_info.misc.fw_buffer_addr;
 	int retry;
 	u8 status;
-
-	ts_info("param:%*ph", 50, gesture_param.buf);
 
 	temp_cmd.len = 4;
 	temp_cmd.cmd = 0xC8;
@@ -2510,8 +2843,17 @@ static void goodix_set_gesture_param(void)
 			status);
 		goto exit;
 	}
-	cd->hw_ops->write(
-		cd, 0x13D80, gesture_param.buf, sizeof(gesture_param));
+	if (type == GESTURE_STTW) {
+		ts_info("STTW param:%*ph", gesture_param_st.length,
+			gesture_param_st.buf);
+		cd->hw_ops->write(cd, fw_buffer_addr, gesture_param_st.buf,
+			sizeof(gesture_param_st));
+	} else {
+		ts_info("LPTW param:%*ph", gesture_param_lp.length,
+			gesture_param_lp.buf);
+		cd->hw_ops->write(cd, fw_buffer_addr, gesture_param_lp.buf,
+			sizeof(gesture_param_lp));
+	}
 
 	temp_cmd.len = 4;
 	temp_cmd.cmd = 0x05;
@@ -2549,20 +2891,273 @@ static void goodix_set_heatmap(int val)
 	cd->hw_ops->irq_enable(cd, false);
 	if (val == 0) {
 		index = sprintf(rbuf, "disable heatmap\n");
-		kfree(cd->heatmap_buffer);
-		cd->heatmap_buffer = NULL;
 		temp_cmd.len = 5;
-		temp_cmd.cmd = 0x90;
+		temp_cmd.cmd = 0xC9;
 		temp_cmd.data[0] = 0;
 	} else {
 		index = sprintf(rbuf, "enable heatmap\n");
-		cd->heatmap_buffer = kcalloc(1000, sizeof(s16), GFP_KERNEL);
 		temp_cmd.len = 5;
-		temp_cmd.cmd = 0x90;
-		temp_cmd.data[0] = 2;
+		temp_cmd.cmd = 0xC9;
+		temp_cmd.data[0] = 1;
 	}
 	cd->hw_ops->send_cmd(cd, &temp_cmd);
 	cd->hw_ops->irq_enable(cd, true);
+}
+
+static void goodix_get_self_compensation(void)
+{
+	u8 *cfg;
+	u8 *cfg_buf;
+	int len;
+	int cfg_num;
+	int sub_cfg_index;
+	int sub_cfg_len;
+	int tx = cd->ic_info.parm.drv_num;
+	int rx = cd->ic_info.parm.sen_num;
+	s16 val;
+	int i, j;
+
+	cfg_buf = kzalloc(GOODIX_CFG_MAX_SIZE, GFP_KERNEL);
+	if (cfg_buf == NULL) {
+		ts_err("failed to alloc cfg buffer");
+		return;
+	}
+
+	len = cd->hw_ops->read_config(cd, cfg_buf, GOODIX_CFG_MAX_SIZE);
+	if (len < 0) {
+		ts_err("read config failed");
+		goto exit;
+	}
+
+	cfg = cfg_buf;
+	cfg_num = cfg[61];
+	cfg += 64;
+	for (i = 0; i < cfg_num; i++) {
+		sub_cfg_len = cfg[0] - 2;
+		sub_cfg_index = cfg[1];
+		if (sub_cfg_index == 13) { // TX self cancel
+			ts_info("sub_cfg_len:%d", sub_cfg_len);
+			index += sprintf(&rbuf[index], "Tx:");
+			for (j = 0; j < tx; j++) {
+				val = le16_to_cpup((__le16 *)&cfg[2 + j * 4]) +
+				      le16_to_cpup((__le16 *)&cfg[4 + j * 4]);
+				index += sprintf(&rbuf[index], "%d,", val);
+			}
+			index += sprintf(&rbuf[index], "\n");
+		} else if (sub_cfg_index == 14) { // RX self cancel
+			ts_info("sub_cfg_len:%d", sub_cfg_len);
+			index += sprintf(&rbuf[index], "Rx:");
+			for (j = 0; j < rx; j++) {
+				val = le16_to_cpup((__le16 *)&cfg[2 + j * 2]);
+				index += sprintf(&rbuf[index], "%d,", val);
+			}
+			index += sprintf(&rbuf[index], "\n");
+		}
+		cfg += (sub_cfg_len + 2);
+	}
+exit:
+	kfree(cfg_buf);
+}
+
+static void goodix_set_report_rate(int rate)
+{
+	struct goodix_ts_cmd temp_cmd;
+
+	index = sprintf(rbuf, "set report rate %d\n", rate);
+	ts_info("set report rate %d", rate);
+	temp_cmd.len = 5;
+	temp_cmd.cmd = 0x9D;
+	temp_cmd.data[0] = rate;
+	cd->hw_ops->send_cmd(cd, &temp_cmd);
+}
+
+#define DUMP_AREA1_ADDR 0x10194
+#define DUMP_AREA1_LEN 132
+#define DUMP_AREA2_ADDR 0x10400
+#define DUMP_AREA2_LEN 596
+#define DUMP_AREA3_ADDR 0x10308
+#define DUMP_AREA3_LEN 64
+static void goodix_get_dump_log(void)
+{
+	u8 buf[600];
+	int i;
+
+	cd->hw_ops->read(cd, DUMP_AREA1_ADDR, buf, DUMP_AREA1_LEN);
+	index += sprintf(&rbuf[index], "0x%04x:\n", DUMP_AREA1_ADDR);
+	for (i = 0; i < DUMP_AREA1_LEN; i++) {
+		index += sprintf(&rbuf[index], "%02x,", buf[i]);
+		if ((i + 1) % 32 == 0)
+			index += sprintf(&rbuf[index], "\n");
+	}
+
+	cd->hw_ops->read(cd, DUMP_AREA2_ADDR, buf, DUMP_AREA2_LEN);
+	index += sprintf(&rbuf[index], "\n0x%04x:\n", DUMP_AREA2_ADDR);
+	for (i = 0; i < DUMP_AREA2_LEN; i++) {
+		index += sprintf(&rbuf[index], "%02x,", buf[i]);
+		if ((i + 1) % 32 == 0)
+			index += sprintf(&rbuf[index], "\n");
+	}
+
+	cd->hw_ops->read(cd, DUMP_AREA3_ADDR, buf, DUMP_AREA3_LEN);
+	index += sprintf(&rbuf[index], "\n0x%04x:\n", DUMP_AREA3_ADDR);
+	for (i = 0; i < DUMP_AREA3_LEN; i++) {
+		index += sprintf(&rbuf[index], "%02x,", buf[i]);
+		if ((i + 1) % 32 == 0)
+			index += sprintf(&rbuf[index], "\n");
+	}
+}
+
+static void goodix_get_stylus_data(void)
+{
+	struct goodix_stylus_data stylus_data;
+	u8 temp_buf[40] = {0};
+	u32 flag_addr = cd->ic_info.misc.touch_data_addr;
+	int tx = cd->ic_info.parm.drv_num;
+	int rx = cd->ic_info.parm.sen_num;
+	u32 stylus_struct_addr;
+	u8 point_type;
+	int touch_num;
+	int tx1_coor_x;
+	int tx1_coor_y;
+	s8 angle_x;
+	s8 angle_y;
+	int retry = 20;
+	int ret;
+	int i;
+
+	if (cd->bus->ic_type != IC_TYPE_BERLIN_B) {
+		index = sprintf(rbuf, "not support stylus data\n");
+		return;
+	}
+
+	/* disable irq & close esd */
+	cd->hw_ops->irq_enable(cd, false);
+	goodix_ts_blocking_notify(NOTIFY_ESD_OFF, NULL);
+
+	/* clean touch event flag */
+	ret = cd->hw_ops->write(cd, flag_addr, temp_buf, 1);
+	if (ret < 0) {
+		ts_err("clean touch event failed, exit!");
+		goto exit;
+	}
+
+	while (retry--) {
+		usleep_range(2000, 2100);
+		ret = cd->hw_ops->read(cd, flag_addr, temp_buf, 8 + 16 + 2);
+		if (!ret && (temp_buf[0] & 0x80))
+			break;
+	}
+	if (retry < 0) {
+		ts_err("touch data is not ready val:0x%02x, exit!",
+			temp_buf[0]);
+		ret = -EINVAL;
+		goto exit;
+	}
+
+	touch_num = temp_buf[2] & 0x0F;
+	if (touch_num == 0) {
+		ts_err("touch num is 0");
+		goto exit;
+	}
+	point_type = temp_buf[8] & 0x0F;
+	if (point_type != 0x01 && point_type != 0x03) {
+		ts_err("point type is not stylus");
+		goto exit;
+	}
+
+	tx1_coor_x = le16_to_cpup((__le16 *)(temp_buf + 10));
+	tx1_coor_y = le16_to_cpup((__le16 *)(temp_buf + 12));
+	angle_x = le16_to_cpup((__le16 *)(temp_buf + 16)) / 100;
+	angle_y = le16_to_cpup((__le16 *)(temp_buf + 18)) / 100;
+
+	stylus_struct_addr = cd->ic_info.misc.frame_data_addr +
+		cd->ic_info.misc.frame_data_head_len +
+		cd->ic_info.misc.fw_attr_len +
+		cd->ic_info.misc.fw_log_len;
+	ret = cd->hw_ops->read(cd, stylus_struct_addr, (u8 *)&stylus_data, sizeof(stylus_data));
+	if (ret < 0) {
+		ts_err("read stylus struct data failed");
+		goto exit;
+	}
+
+	index += sprintf(&rbuf[index], "Tx1_rawdata\n");
+	for (i = 0; i < tx; i++)
+		index += sprintf(&rbuf[index], "%d,", stylus_data.tx1[i]);
+
+	index += sprintf(&rbuf[index], "\nRx1_rawdata\n");
+	for (i = 0; i < rx; i++)
+		index += sprintf(&rbuf[index], "%d,", stylus_data.rx1[i]);
+
+	index += sprintf(&rbuf[index], "\nTx2_rawdata\n");
+	for (i = 0; i < tx; i++)
+		index += sprintf(&rbuf[index], "%d,", stylus_data.tx2[i]);
+
+	index += sprintf(&rbuf[index], "\nRx2_rawdata\n");
+	for (i = 0; i < rx; i++)
+		index += sprintf(&rbuf[index], "%d,", stylus_data.rx2[i]);
+
+	index += sprintf(&rbuf[index], "\nTx1_coordinate_X/Tx1_coordinate_Y\n");
+	index += sprintf(&rbuf[index], "%d,%d", tx1_coor_x, tx1_coor_y);
+
+	index += sprintf(&rbuf[index], "\nTx2_coordinate_X/Tx2_coordinate_Y\n");
+	index += sprintf(&rbuf[index], "%d,%d", stylus_data.angle_coord_x,
+		stylus_data.angle_coord_y);
+
+	index += sprintf(&rbuf[index], "\nRing_delta_X/Ring_delta_Y\n");
+	index += sprintf(&rbuf[index], "%d,%d", stylus_data.delta_x,
+		stylus_data.delta_y);
+
+	index += sprintf(&rbuf[index], "\nRing_Angle_X/Y\n");
+	index += sprintf(&rbuf[index], "%d,%d", angle_x, angle_y);
+
+	index += sprintf(&rbuf[index],
+		"\nfreq_indexA/freq_indexB/freq1_noise_level/freq2_noise_level/freq3_noise_level/freq4_noise_level\n");
+	index += sprintf(&rbuf[index], "%d,%d,%d,%d,%d,%d\n",
+		stylus_data.freq_indexA, stylus_data.freq_indexB,
+		stylus_data.stylus_noise_value[0],
+		stylus_data.stylus_noise_value[1],
+		stylus_data.stylus_noise_value[2],
+		stylus_data.stylus_noise_value[3]);
+
+exit:
+	/* enable irq & esd */
+	cd->hw_ops->irq_enable(cd, true);
+	goodix_ts_blocking_notify(NOTIFY_ESD_ON, NULL);
+}
+
+static void goodix_force_update(void)
+{
+	int i;
+	int ret;
+
+	for (i = 0; i < GOODIX_MAX_CONFIG_GROUP; i++) {
+		kfree(cd->ic_configs[i]);
+		cd->ic_configs[i] = NULL;
+	}
+
+	ret = goodix_get_config_proc(cd);
+	if (ret < 0)
+		ts_err("not found valid config");
+
+	ret = goodix_do_fw_update(cd->ic_configs[CONFIG_TYPE_NORMAL],
+		UPDATE_MODE_BLOCK | UPDATE_MODE_FORCE |
+			UPDATE_MODE_SRC_REQUEST);
+	if (ret < 0)
+		index = sprintf(rbuf, "%s: NG\n", CMD_FW_UPDATE);
+	else
+		index = sprintf(rbuf, "%s: OK\n", CMD_FW_UPDATE);
+}
+
+static void goodix_set_freq_index(int freq)
+{
+	struct goodix_ts_cmd temp_cmd;
+
+	index = sprintf(rbuf, "set frequency index %d\n", freq);
+	ts_info("set frequency index %d", freq);
+	temp_cmd.len = 5;
+	temp_cmd.cmd = 0x9C;
+	temp_cmd.data[0] = freq;
+	cd->hw_ops->send_cmd(cd, &temp_cmd);
 }
 
 static ssize_t driver_test_write(
@@ -2582,6 +3177,7 @@ static ssize_t driver_test_write(
 		return count;
 	}
 
+	memset(wbuf, 0, sizeof(wbuf));
 	if (copy_from_user(p, buf, count) != 0) {
 		ts_err("copy from user failed");
 		return count;
@@ -2596,22 +3192,19 @@ static ssize_t driver_test_write(
 
 	if (!strncmp(p, CMD_FW_UPDATE, strlen(CMD_FW_UPDATE))) {
 		rbuf = kzalloc(SHORT_SIZE, GFP_KERNEL);
-		ret = goodix_do_fw_update(cd->ic_configs[CONFIG_TYPE_NORMAL],
-			UPDATE_MODE_BLOCK | UPDATE_MODE_FORCE |
-				UPDATE_MODE_SRC_REQUEST);
-		if (ret < 0) {
-			index = sprintf(rbuf, "%s: NG\n", CMD_FW_UPDATE);
-		} else {
-			index = sprintf(rbuf, "%s: OK\n", CMD_FW_UPDATE);
-		}
+		goodix_force_update();
 		goto exit;
 	}
 
 	if (!strncmp(p, CMD_GET_VERSION, strlen(CMD_GET_VERSION))) {
 		rbuf = kzalloc(SHORT_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		cd->hw_ops->read_version(cd, &fw_ver);
 		cd->hw_ops->get_ic_info(cd, &ic_info);
-		index = sprintf(rbuf, "%s: %02x%02x%02x%02x %x\n",
+		index = sprintf(rbuf, "%s: 0x%02x%02x%02x%02x 0x%x\n",
 			CMD_GET_VERSION, fw_ver.patch_vid[0],
 			fw_ver.patch_vid[1], fw_ver.patch_vid[2],
 			fw_ver.patch_vid[3], ic_info.version.config_id);
@@ -2620,6 +3213,10 @@ static ssize_t driver_test_write(
 
 	if (!strncmp(p, CMD_GET_RAWDATA, strlen(CMD_GET_RAWDATA))) {
 		rbuf = kzalloc(LARGE_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		ret = get_cap_data(CMD_GET_RAWDATA);
 		if (ret < 0) {
 			index = sprintf(rbuf, "%s: NG\n", CMD_GET_RAWDATA);
@@ -2629,6 +3226,10 @@ static ssize_t driver_test_write(
 
 	if (!strncmp(p, CMD_GET_BASEDATA, strlen(CMD_GET_BASEDATA))) {
 		rbuf = kzalloc(LARGE_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		ret = get_cap_data(CMD_GET_BASEDATA);
 		if (ret < 0) {
 			index = sprintf(rbuf, "%s: NG\n", CMD_GET_BASEDATA);
@@ -2638,6 +3239,10 @@ static ssize_t driver_test_write(
 
 	if (!strncmp(p, CMD_GET_DIFFDATA, strlen(CMD_GET_DIFFDATA))) {
 		rbuf = kzalloc(LARGE_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		ret = get_cap_data(CMD_GET_DIFFDATA);
 		if (ret < 0) {
 			index = sprintf(rbuf, "%s: NG\n", CMD_GET_DIFFDATA);
@@ -2647,6 +3252,10 @@ static ssize_t driver_test_write(
 
 	if (!strncmp(p, CMD_GET_SELF_RAWDATA, strlen(CMD_GET_SELF_RAWDATA))) {
 		rbuf = kzalloc(LARGE_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		ret = get_cap_data(CMD_GET_SELF_RAWDATA);
 		if (ret < 0) {
 			index = sprintf(rbuf, "%s: NG\n", CMD_GET_SELF_RAWDATA);
@@ -2656,6 +3265,10 @@ static ssize_t driver_test_write(
 
 	if (!strncmp(p, CMD_GET_SELF_DIFFDATA, strlen(CMD_GET_SELF_DIFFDATA))) {
 		rbuf = kzalloc(LARGE_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		ret = get_cap_data(CMD_GET_SELF_DIFFDATA);
 		if (ret < 0) {
 			index = sprintf(
@@ -2666,6 +3279,10 @@ static ssize_t driver_test_write(
 
 	if (!strncmp(p, CMD_GET_SELF_BASEDATA, strlen(CMD_GET_SELF_BASEDATA))) {
 		rbuf = kzalloc(LARGE_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		ret = get_cap_data(CMD_GET_SELF_BASEDATA);
 		if (ret < 0) {
 			index = sprintf(
@@ -2676,6 +3293,10 @@ static ssize_t driver_test_write(
 
 	if (!strncmp(p, CMD_SET_DOUBLE_TAP, strlen(CMD_SET_DOUBLE_TAP))) {
 		rbuf = kzalloc(SHORT_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		token = strsep(&p, ",");
 		if (!token || !p) {
 			index = sprintf(rbuf, "%s: invalid cmd param\n",
@@ -2703,6 +3324,10 @@ static ssize_t driver_test_write(
 
 	if (!strncmp(p, CMD_SET_SINGLE_TAP, strlen(CMD_SET_SINGLE_TAP))) {
 		rbuf = kzalloc(SHORT_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		token = strsep(&p, ",");
 		if (!token || !p) {
 			index = sprintf(rbuf, "%s: invalid cmd param\n",
@@ -2730,6 +3355,10 @@ static ssize_t driver_test_write(
 
 	if (!strncmp(p, CMD_SET_LONG_PRESS, strlen(CMD_SET_LONG_PRESS))) {
 		rbuf = kzalloc(SHORT_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		token = strsep(&p, ",");
 		if (!token || !p) {
 			index = sprintf(rbuf, "%s: invalid cmd param\n",
@@ -2757,6 +3386,10 @@ static ssize_t driver_test_write(
 
 	if (!strncmp(p, CMD_SET_IRQ_ENABLE, strlen(CMD_SET_IRQ_ENABLE))) {
 		rbuf = kzalloc(SHORT_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		token = strsep(&p, ",");
 		if (!token || !p) {
 			index = sprintf(rbuf, "%s: invalid cmd param\n",
@@ -2782,6 +3415,10 @@ static ssize_t driver_test_write(
 
 	if (!strncmp(p, CMD_SET_ESD_ENABLE, strlen(CMD_SET_ESD_ENABLE))) {
 		rbuf = kzalloc(SHORT_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		token = strsep(&p, ",");
 		if (!token || !p) {
 			index = sprintf(rbuf, "%s: invalid cmd param\n",
@@ -2807,6 +3444,10 @@ static ssize_t driver_test_write(
 
 	if (!strncmp(p, CMD_SET_DEBUG_LOG, strlen(CMD_SET_DEBUG_LOG))) {
 		rbuf = kzalloc(SHORT_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		token = strsep(&p, ",");
 		if (!token || !p) {
 			index = sprintf(rbuf, "%s: invalid cmd param\n",
@@ -2834,6 +3475,10 @@ static ssize_t driver_test_write(
 		raw_data_cnt = 16;
 		noise_data_cnt = 1;
 		rbuf = kzalloc(SHORT_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		ret = malloc_test_resource();
 		if (ret < 0) {
 			ts_err("malloc test resource failed");
@@ -2841,6 +3486,7 @@ static ssize_t driver_test_write(
 		}
 		ts_test->item[GTP_CAP_TEST] = true;
 		ts_test->item[GTP_NOISE_TEST] = true;
+		ts_test->item[GTP_DELTA_TEST] = true;
 		ts_test->item[GTP_SELFCAP_TEST] = true;
 		ts_test->item[GTP_SHORT_TEST] = true;
 		goodix_auto_test(true);
@@ -2849,6 +3495,10 @@ static ssize_t driver_test_write(
 
 	if (!strncmp(p, CMD_GET_CHANNEL_NUM, strlen(CMD_GET_CHANNEL_NUM))) {
 		rbuf = kzalloc(SHORT_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		index = sprintf(rbuf, "TX:%d RX:%d\n", cd->ic_info.parm.drv_num,
 			cd->ic_info.parm.sen_num);
 		goto exit;
@@ -2856,6 +3506,10 @@ static ssize_t driver_test_write(
 
 	if (!strncmp(p, CMD_GET_TX_FREQ, strlen(CMD_GET_TX_FREQ))) {
 		rbuf = kzalloc(SHORT_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		ret = get_cap_data(CMD_GET_TX_FREQ);
 		if (ret < 0) {
 			index = sprintf(rbuf, "%s: NG\n", CMD_GET_TX_FREQ);
@@ -2872,6 +3526,10 @@ static ssize_t driver_test_write(
 
 	if (!strncmp(p, CMD_SET_SENSE_MODE, strlen(CMD_SET_SENSE_MODE))) {
 		rbuf = kzalloc(SHORT_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		token = strsep(&p, ",");
 		if (!token || !p) {
 			index = sprintf(rbuf, "%s: invalid cmd param\n",
@@ -2905,7 +3563,7 @@ static ssize_t driver_test_write(
 		noise_data_cnt = cmd_val;
 		rbuf = kzalloc(noise_data_cnt * 2000 + 5000, GFP_KERNEL);
 		if (!rbuf) {
-			ts_err("failed to malloc rbuf");
+			ts_err("failed to alloc rbuf");
 			goto exit;
 		}
 		ret = malloc_test_resource();
@@ -2938,13 +3596,24 @@ static ssize_t driver_test_write(
 			goto exit;
 		}
 		rbuf = kzalloc(HUGE_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		goodix_auto_noise_test(cmd_val, cmd_val2);
 		goto exit;
 	}
 
 	if (!strncmp(p, CMD_GET_PACKAGE_ID, strlen(CMD_GET_PACKAGE_ID))) {
 		rbuf = kzalloc(SHORT_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
+		mutex_lock(&cd->cmd_lock);
+		usleep_range(6000, 6100);
 		ret = goodix_flash_read(0x1F301, &id, 1);
+		mutex_unlock(&cd->cmd_lock);
 		if (ret < 0)
 			index = sprintf(rbuf, "%s: NG\n", CMD_GET_PACKAGE_ID);
 		else
@@ -2953,8 +3622,29 @@ static ssize_t driver_test_write(
 		goto exit;
 	}
 
+	if (!strncmp(p, CMD_GET_MCU_ID, strlen(CMD_GET_MCU_ID))) {
+		rbuf = kzalloc(SHORT_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
+		mutex_lock(&cd->cmd_lock);
+		usleep_range(6000, 6100);
+		ret = goodix_flash_read(0x1F314, &id, 1);
+		mutex_unlock(&cd->cmd_lock);
+		if (ret < 0)
+			index = sprintf(rbuf, "%s: NG\n", CMD_GET_MCU_ID);
+		else
+			index = sprintf(rbuf, "%s: 0x%x\n", CMD_GET_MCU_ID, id);
+		goto exit;
+	}
+
 	if (!strncmp(p, CMD_SET_SCAN_MODE, strlen(CMD_SET_SCAN_MODE))) {
 		rbuf = kzalloc(SHORT_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		token = strsep(&p, ",");
 		if (!token || !p) {
 			index = sprintf(rbuf, "%s: invalid cmd param\n",
@@ -2977,12 +3667,20 @@ static ssize_t driver_test_write(
 
 	if (!strncmp(p, CMD_GET_SCAN_MODE, strlen(CMD_GET_SCAN_MODE))) {
 		rbuf = kzalloc(SHORT_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		goodix_get_scan_mode();
 		goto exit;
 	}
 
 	if (!strncmp(p, CMD_SET_CONTINUE_MODE, strlen(CMD_SET_CONTINUE_MODE))) {
 		rbuf = kzalloc(SHORT_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		token = strsep(&p, ",");
 		if (!token || !p) {
 			index = sprintf(rbuf, "%s: invalid cmd param\n",
@@ -3026,7 +3724,7 @@ static ssize_t driver_test_write(
 		raw_data_cnt = cmd_val;
 		rbuf = kzalloc(raw_data_cnt * 5000 + 10000, GFP_KERNEL);
 		if (!rbuf) {
-			ts_err("failed to malloc rbuf");
+			ts_err("failed to alloc rbuf");
 			goto exit;
 		}
 		ret = malloc_test_resource();
@@ -3042,6 +3740,10 @@ static ssize_t driver_test_write(
 
 	if (!strncmp(p, CMD_SELF_OPEN_TEST, strlen(CMD_SELF_OPEN_TEST))) {
 		rbuf = kzalloc(HUGE_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		ret = malloc_test_resource();
 		if (ret < 0) {
 			ts_err("malloc test resource failed");
@@ -3054,6 +3756,10 @@ static ssize_t driver_test_write(
 
 	if (!strncmp(p, CMD_SHORT_TEST, strlen(CMD_SHORT_TEST))) {
 		rbuf = kzalloc(HUGE_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		ret = malloc_test_resource();
 		if (ret < 0) {
 			ts_err("malloc test resource failed");
@@ -3066,12 +3772,20 @@ static ssize_t driver_test_write(
 
 	if (!strncmp(p, CMD_GET_CONFIG, strlen(CMD_GET_CONFIG))) {
 		rbuf = kzalloc(LARGE_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		goodix_read_config();
 		goto exit;
 	}
 
 	if (!strncmp(p, CMD_GET_FW_STATUS, strlen(CMD_GET_FW_STATUS))) {
 		rbuf = kzalloc(SHORT_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		goodix_get_fw_status();
 		goto exit;
 	}
@@ -3079,6 +3793,10 @@ static ssize_t driver_test_write(
 	if (!strncmp(p, CMD_SET_HIGHSENSE_MODE,
 		    strlen(CMD_SET_HIGHSENSE_MODE))) {
 		rbuf = kzalloc(SHORT_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		token = strsep(&p, ",");
 		if (!token || !p) {
 			index = sprintf(rbuf, "%s: invalid cmd param\n",
@@ -3101,6 +3819,10 @@ static ssize_t driver_test_write(
 
 	if (!strncmp(p, CMD_SET_GRIP_DATA, strlen(CMD_SET_GRIP_DATA))) {
 		rbuf = kzalloc(SHORT_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		token = strsep(&p, ",");
 		if (!token || !p) {
 			index = sprintf(rbuf, "%s: invalid cmd param\n",
@@ -3116,8 +3838,33 @@ static ssize_t driver_test_write(
 		goto exit;
 	}
 
+	if (!strncmp(p, CMD_SET_GRIP_MODE, strlen(CMD_SET_GRIP_MODE))) {
+		rbuf = kzalloc(SHORT_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
+		token = strsep(&p, ",");
+		if (!token || !p) {
+			index = sprintf(rbuf, "%s: invalid cmd param\n",
+				CMD_SET_GRIP_MODE);
+			goto exit;
+		}
+		if (kstrtos32(p, 10, &cmd_val)) {
+			index = sprintf(rbuf, "%s: invalid cmd param\n",
+				CMD_SET_GRIP_MODE);
+			goto exit;
+		}
+		goodix_set_custom_mode(GRIP_FUNC, cmd_val);
+		goto exit;
+	}
+
 	if (!strncmp(p, CMD_SET_PALM_MODE, strlen(CMD_SET_PALM_MODE))) {
 		rbuf = kzalloc(SHORT_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		token = strsep(&p, ",");
 		if (!token || !p) {
 			index = sprintf(rbuf, "%s: invalid cmd param\n",
@@ -3135,6 +3882,10 @@ static ssize_t driver_test_write(
 
 	if (!strncmp(p, CMD_SET_NOISE_MODE, strlen(CMD_SET_NOISE_MODE))) {
 		rbuf = kzalloc(SHORT_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		token = strsep(&p, ",");
 		if (!token || !p) {
 			index = sprintf(rbuf, "%s: invalid cmd param\n",
@@ -3152,6 +3903,10 @@ static ssize_t driver_test_write(
 
 	if (!strncmp(p, CMD_SET_WATER_MODE, strlen(CMD_SET_WATER_MODE))) {
 		rbuf = kzalloc(SHORT_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		token = strsep(&p, ",");
 		if (!token || !p) {
 			index = sprintf(rbuf, "%s: invalid cmd param\n",
@@ -3167,21 +3922,46 @@ static ssize_t driver_test_write(
 		goto exit;
 	}
 
-	if (!strncmp(p, CMD_SET_GESTURE_PARAM, strlen(CMD_SET_GESTURE_PARAM))) {
+	if (!strncmp(p, CMD_SET_ST_PARAM, strlen(CMD_SET_ST_PARAM))) {
 		rbuf = kzalloc(SHORT_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		token = strsep(&p, ",");
 		if (!token || !p) {
 			index = sprintf(rbuf, "%s: invalid cmd param\n",
-				CMD_SET_GESTURE_PARAM);
+				CMD_SET_ST_PARAM);
 			goto exit;
 		}
-		goodix_parse_gesture_param(&p);
-		goodix_set_gesture_param();
+		goodix_parse_gesture_param(GESTURE_STTW, &p);
+		goodix_set_gesture_param(GESTURE_STTW);
+		goto exit;
+	}
+
+	if (!strncmp(p, CMD_SET_LP_PARAM, strlen(CMD_SET_LP_PARAM))) {
+		rbuf = kzalloc(SHORT_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
+		token = strsep(&p, ",");
+		if (!token || !p) {
+			index = sprintf(rbuf, "%s: invalid cmd param\n",
+				CMD_SET_LP_PARAM);
+			goto exit;
+		}
+		goodix_parse_gesture_param(GESTURE_LPTW, &p);
+		goodix_set_gesture_param(GESTURE_LPTW);
 		goto exit;
 	}
 
 	if (!strncmp(p, CMD_SET_HEATMAP, strlen(CMD_SET_HEATMAP))) {
 		rbuf = kzalloc(SHORT_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
 		token = strsep(&p, ",");
 		if (!token || !p) {
 			index = sprintf(rbuf, "%s: invalid cmd param\n",
@@ -3197,7 +3977,77 @@ static ssize_t driver_test_write(
 		goto exit;
 	}
 
+	if (!strncmp(p, CMD_GET_SELF_COMPEN, strlen(CMD_GET_SELF_COMPEN))) {
+		rbuf = kzalloc(LARGE_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
+		goodix_get_self_compensation();
+		goto exit;
+	}
+
+	if (!strncmp(p, CMD_SET_REPORT_RATE, strlen(CMD_SET_REPORT_RATE))) {
+		rbuf = kzalloc(SHORT_SIZE, GFP_KERNEL);
+		if (!rbuf) {
+			ts_err("failed to alloc rbuf");
+			goto exit;
+		}
+		token = strsep(&p, ",");
+		if (!token || !p) {
+			index = sprintf(rbuf, "%s: invalid cmd param\n",
+				CMD_SET_REPORT_RATE);
+			goto exit;
+		}
+		if (kstrtos32(p, 10, &cmd_val)) {
+			index = sprintf(rbuf, "%s: invalid cmd param\n",
+				CMD_SET_REPORT_RATE);
+			goto exit;
+		}
+		goodix_set_report_rate(cmd_val);
+		goto exit;
+	}
+
+	if (!strncmp(p, CMD_GET_DUMP_LOG, strlen(CMD_GET_DUMP_LOG))) {
+		rbuf = kzalloc(LARGE_SIZE, GFP_KERNEL);
+		goodix_get_dump_log();
+		goto exit;
+	}
+	if (!strncmp(p, CMD_GET_STYLUS_DATA, strlen(CMD_GET_STYLUS_DATA))) {
+		rbuf = kzalloc(LARGE_SIZE, GFP_KERNEL);
+		goodix_get_stylus_data();
+		goto exit;
+	}
+
+
+	if (!strncmp(p, CMD_GET_STYLUS_DATA, strlen(CMD_GET_STYLUS_DATA))) {
+		rbuf = kzalloc(LARGE_SIZE, GFP_KERNEL);
+		goodix_get_stylus_data();
+		goto exit;
+	}
+
+	if (!strncmp(p, CMD_SET_FREQ_INDEX, strlen(CMD_SET_FREQ_INDEX))) {
+		rbuf = kzalloc(SHORT_SIZE, GFP_KERNEL);
+		token = strsep(&p, ",");
+		if (!token || !p) {
+			index = sprintf(rbuf, "%s: invalid cmd param\n",
+				CMD_SET_FREQ_INDEX);
+			goto exit;
+		}
+		if (kstrtos32(p, 10, &cmd_val)) {
+			index = sprintf(rbuf, "%s: invalid cmd param\n",
+				CMD_SET_FREQ_INDEX);
+			goto exit;
+		}
+		goodix_set_freq_index(cmd_val);
+		goto exit;
+	}
+
 	rbuf = kzalloc(SHORT_SIZE, GFP_KERNEL);
+	if (!rbuf) {
+		ts_err("failed to alloc rbuf");
+		goto exit;
+	}
 	index = sprintf(rbuf, "not support cmd %s\n", p);
 	ts_err("not support cmd[%s]", p);
 exit:
@@ -3255,6 +4105,43 @@ static const struct file_operations cmd_list_ops = {
 	.release = single_release,
 };
 #endif
+
+int driver_test_selftest(char* buf)
+{
+	int ret = 0;
+
+	release_test_resource();
+	index = 0;
+	if (rbuf != NULL) {
+		kfree(rbuf);
+		rbuf = NULL;
+	}
+
+	raw_data_cnt = 16;
+	noise_data_cnt = 1;
+	rbuf = kzalloc(SHORT_SIZE, GFP_KERNEL);
+	if (rbuf == NULL) {
+		ts_err("failed to alloc rbuf");
+		ret = -ENOMEM;
+		goto exit;
+	}
+	ret = malloc_test_resource();
+	if (ret < 0) {
+		ts_err("malloc test resource failed");
+		goto exit;
+	}
+	ts_test->item[GTP_CAP_TEST] = true;
+	ts_test->item[GTP_NOISE_TEST] = true;
+	ts_test->item[GTP_DELTA_TEST] = true;
+	ts_test->item[GTP_SELFCAP_TEST] = true;
+	ts_test->item[GTP_SHORT_TEST] = true;
+	goodix_auto_test(true);
+
+	strlcpy(buf, rbuf, PAGE_SIZE);
+
+exit:
+	return ret;
+}
 
 int driver_test_proc_init(struct goodix_ts_core *core_data)
 {
